@@ -1,0 +1,33 @@
+{
+  "name": "caredin-erp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CaredIn Finance Hub - POC ERP for invoice management (purchase-to-pay, accounts payable, receivables, bank reconciliation)",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "seed": "node --experimental-strip-types --no-warnings scripts/seed.ts",
+    "reset": "node -e \"require('fs').rmSync('data',{recursive:true,force:true})\" && npm run seed",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.91.0",
+    "fast-xml-parser": "^5.2.5",
+    "next": "15.5.28",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  }
+}

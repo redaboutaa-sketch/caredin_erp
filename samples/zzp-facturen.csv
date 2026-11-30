@@ -1,0 +1,3 @@
+factuurNummer;soort;professional;instelling;status;bedrag;ingediendAt;goedgekeurdAt;akkoordAt;verzondenOp;vervaldatum;betaaldAt;betaaldBevestigdDoor;overgedragenAan;incassoNodig
+MBOEX-2026-0090;LOS;M. de Boer;Zorggroep De Linde;GOEDGEKEURD;340,00;2026-10-21;2026-10-23;2026-10-24;2026-10-24;2026-11-23;;;;false
+SELAX-2026-0091;VERZAMEL;S. El Amrani;GGZ Kompas Utrecht;BETAALD;2.125,00;2026-10-31;2026-11-01;2026-11-02;2026-11-02;2026-12-02;2026-11-27;EMPLOYER;;false

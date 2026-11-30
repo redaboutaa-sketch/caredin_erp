@@ -1,0 +1,66 @@
+import "./globals.css";
+import type { Metadata } from "next";
+import { ensureSeeded } from "@/lib/bootstrap";
+import { currentUser } from "@/lib/session";
+import { users } from "@/lib/services/masterdata";
+import { approvalQueue } from "@/lib/services/ap";
+import { get, setting } from "@/lib/db";
+import { Nav } from "@/components/Nav";
+import { UserSwitch } from "@/components/UserSwitch";
+
+export const metadata: Metadata = { title: "CaredIn Finance Hub", description: "Invoice management POC: purchase-to-pay, payables, receivables, bank." };
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  ensureSeeded();
+  const me = await currentUser();
+  const n = (sql: string) => get<{ n: number }>(sql)?.n ?? 0;
+  const groups = [
+    { title: "Overview", items: [{ href: "/", label: "Dashboard" }] },
+    {
+      title: "Purchase to pay",
+      items: [
+        { href: "/inbox", label: "Invoice inbox", count: n("SELECT COUNT(*) AS n FROM ap_invoices WHERE status = 'EXCEPTION'"), tone: "crit" as const },
+        { href: "/approvals", label: "My approvals", count: approvalQueue(me.id).length, tone: "crit" as const },
+        { href: "/payments", label: "Payment runs", count: n("SELECT COUNT(*) AS n FROM ap_invoices WHERE status = 'APPROVED'"), tone: "n" as const },
+        { href: "/purchase-orders", label: "Purchase orders" },
+        { href: "/vendors", label: "Suppliers", count: n("SELECT COUNT(*) AS n FROM vendors WHERE iban_verified = 0"), tone: "crit" as const },
+      ],
+    },
+    {
+      title: "Order to cash",
+      items: [
+        { href: "/receivables", label: "Receivables", count: n("SELECT COUNT(*) AS n FROM ar_invoices WHERE paid_at IS NULL AND final_notice_at IS NOT NULL"), tone: "crit" as const },
+        { href: "/receivables/professionals", label: "Professionals' invoices" },
+      ],
+    },
+    {
+      title: "Bank & ledger",
+      items: [
+        { href: "/bank", label: "Bank reconciliation", count: n("SELECT COUNT(*) AS n FROM bank_transactions WHERE status IN ('UNMATCHED','SUGGESTED')"), tone: "crit" as const },
+        { href: "/ledger", label: "Ledger & VAT" },
+        { href: "/audit", label: "Audit trail" },
+      ],
+    },
+  ];
+  return (
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+      </head>
+      <body>
+        <div className="shell">
+          <aside className="side">
+            <div className="brand">CaredIn Finance Hub<small>{setting("company_name", "CaredIn B.V.")} · POC</small></div>
+            <Nav groups={groups} />
+            <div className="who">
+              <UserSwitch users={users()} current={me.id} />
+            </div>
+          </aside>
+          <main className="main">{children}</main>
+        </div>
+      </body>
+    </html>
+  );
+}

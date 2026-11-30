@@ -1,0 +1,82 @@
+# CaredIn Finance Hub (POC)
+
+A standalone finance back-office for CaredIn, centred on invoices:
+- **purchase-to-pay** (purchase orders, invoice intake, controls, approvals, SEPA payments);
+- **accounts receivable** for CaredIn's platform-fee invoices;
+- **automatic bank reconciliation**;
+- a **general ledger with a VAT return draft**.
+
+It does not modify the CaredIn platform. It is fed by the platform's exports and by the bank.
+
+> **Proof of concept, demo data only.** Supplier names reflect the kind of services CaredIn buys. All amounts, invoice numbers, IBANs, institutions and people are fictitious.
+
+## Documentation (French)
+1. [Audit of the current invoicing process](docs/01-audit-facturation.md): flows, state machines, manual tasks, 10 anomalies found in the platform code, legal constraints.
+2. [ERP proposal](docs/02-proposition-erp.md): scope, target process, approval rules, automation, build vs buy, roadmap.
+3. [Interface contract with the platform](docs/03-interface-caredin.md): CSV formats, bank formats, future API.
+4. [Demo script](docs/04-scenario-demo.md): 15 minutes, step by step.
+
+## Run it
+
+Requires Node.js 22.13 or later (uses the built-in `node:sqlite`, no native dependency).
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3100. The demo database is created in `data/finance.db` on first start, with dates relative to today. To start again from scratch, stop the server, then:
+
+```bash
+npm run reset
+```
+
+Reading PDF invoices with Claude is optional. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. Without it, upload UBL e-invoices (see `samples/`) or key invoices in by hand.
+
+## Tests
+
+```bash
+npm test
+```
+
+36 tests cover the business rules:
+- duplicate detection, PO and contract matching, controls, approval routing and segregation of duties;
+- VAT and reverse charge, postings, VAT return, dunning and statutory collection costs;
+- payment proposal and reconciliation rules;
+- the UBL, CAMT.053 and pain.001 formats;
+- an end-to-end flow on the seeded data.
+
+## What the POC shows
+
+| Screen | Highlights |
+|---|---|
+| Dashboard | Open payables and receivables, touchless rate, cycle time, DSO, auto-reconciliation rate, ageing, spend vs budget |
+| Invoice inbox | UBL/Peppol upload, PDF read by Claude, manual entry; status tabs |
+| Invoice | 8 automated controls, coding (ledger, cost center, VAT), approval chain, journal entry, history |
+| My approvals | Queue per person; approval chain by amount and warnings |
+| Payment runs | Proposal by due date, SEPA pain.001 file |
+| Bank reconciliation | CAMT.053 import, confidence-scored matching, review queue, demo bank simulator |
+| Receivables | Platform-fee invoices, dunning schedule of the platform, paid-status export back to the platform |
+| Professionals' invoices | Read-only monitor of zzp invoices: late payers, pending akkoord (CaredIn never handles this money) |
+| Suppliers / Purchase orders | Master data, IBAN-change fraud hold, contracts with tolerance |
+| Ledger & VAT | Trial balance, VAT boxes 1a/4a/4b/5b, journal |
+| Audit trail | Every human and automatic action |
+
+## Code layout
+
+```
+lib/domain/     pure business rules, no I/O (unit tested)
+lib/services/   orchestration: database, postings, audit trail
+lib/extract/    PDF reading with Claude (structured output)
+lib/demo/       UBL / CAMT builders and the bank simulator
+lib/seed.ts     demo data, generated through the real services
+app/            Next.js pages and server actions
+db/schema.sql   database schema (portable to PostgreSQL)
+samples/        files to try the upload and import screens
+docs/           audit, proposal, interface, demo script
+```
+
+Stack: Next.js 15, React 19, TypeScript, SQLite (`node:sqlite`), `fast-xml-parser`, Anthropic SDK, Vitest.

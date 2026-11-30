@@ -1,0 +1,241 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { currentUser } from "@/lib/session";
+import { today } from "@/lib/db";
+import { toCents } from "@/lib/domain/money";
+import { parseUbl, type ParsedInvoice } from "@/lib/domain/ubl";
+import { ingestInvoice, approveInvoice, rejectInvoice, updateCoding, evaluateInvoice } from "@/lib/services/ap";
+import { createPaymentRun } from "@/lib/services/payments";
+import { importCamt, applyMatch, manualMatch, ignoreTransaction } from "@/lib/services/bank";
+import { importServiceInvoices, importZzpInvoices, runDunning } from "@/lib/services/ar";
+import { changeVendorIban, verifyVendorIban, createPurchaseOrder, createVendor } from "@/lib/services/masterdata";
+import { extractInvoiceFromPdf } from "@/lib/extract/pdf";
+import { simulateBankStatement } from "@/lib/demo/simulate";
+import type { VatCode } from "@/lib/domain/vat";
+
+function back(path: string, params: Record<string, string>): never {
+  revalidatePath("/", "layout");
+  const q = new URLSearchParams(params).toString();
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${q}`);
+}
+
+type Outcome = string | { to: string; message: string };
+
+async function attempt(path: string, fn: () => Promise<Outcome> | Outcome): Promise<never> {
+  let out: Outcome;
+  try {
+    out = await fn();
+  } catch (e) {
+    back(path, { error: e instanceof Error ? e.message : String(e) });
+  }
+  if (typeof out === "string") back(path, { ok: out });
+  back(out.to, { ok: out.message });
+}
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+export async function switchUser(form: FormData) {
+  (await cookies()).set("erp_user", str(form, "user"), { path: "/", sameSite: "lax" });
+  redirect(str(form, "back") || "/");
+}
+
+export async function uploadInvoice(form: FormData) {
+  const me = await currentUser();
+  const file = form.get("file");
+  await attempt("/inbox", async () => {
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a UBL (.xml) or PDF file");
+    const buf = Buffer.from(await file.arrayBuffer());
+    let id: string;
+    if (file.name.toLowerCase().endsWith(".xml")) {
+      id = ingestInvoice(parseUbl(buf.toString("utf8")), { source: "UBL", enteredBy: me.id, fileName: file.name, confidence: 1 });
+    } else if (buf.subarray(0, 4).toString() === "%PDF") {
+      const { invoice, confidence } = await extractInvoiceFromPdf(buf);
+      id = ingestInvoice(invoice, { source: "PDF_AI", enteredBy: me.id, fileName: file.name, confidence });
+    } else throw new Error("Only UBL e-invoices (.xml) and PDF files are accepted");
+    return { to: `/invoices/${id}`, message: `Invoice read from ${file.name} and checked` };
+  });
+}
+
+export async function manualInvoice(form: FormData) {
+  const me = await currentUser();
+  await attempt("/inbox", () => {
+    const net = toCents(str(form, "net"));
+    const vatPct = Number(str(form, "vatPct") || "21");
+    const vat = Math.round((net * vatPct) / 100);
+    const parsed: ParsedInvoice = {
+      supplierName: str(form, "supplier"), supplierCountry: str(form, "country") || "NL", supplierVat: null, supplierKvk: null, supplierIban: null,
+      invoiceNumber: str(form, "number"), invoiceDate: str(form, "date"), dueDate: str(form, "due") || null, currency: "EUR",
+      netCents: net, vatCents: vat, grossCents: net + vat, orderReference: null,
+      lines: [{ description: str(form, "description") || "Invoice", quantity: 1, netCents: net, vatPercent: vatPct, vatCategory: vatPct > 0 ? "S" : "AE" }],
+    };
+    if (!parsed.supplierName || !parsed.invoiceNumber || !parsed.invoiceDate || !net) throw new Error("Supplier, number, date and amount are required");
+    const id = ingestInvoice(parsed, { source: "MANUAL", enteredBy: me.id });
+    return { to: `/invoices/${id}`, message: `Invoice ${parsed.invoiceNumber} registered and checked` };
+  });
+}
+
+export async function approve(form: FormData) {
+  const me = await currentUser();
+  const id = str(form, "id");
+  await attempt(`/invoices/${id}`, () => {
+    approveInvoice(id, me.id, str(form, "comment") || null);
+    return "Approval recorded";
+  });
+}
+
+export async function reject(form: FormData) {
+  const me = await currentUser();
+  const id = str(form, "id");
+  await attempt(`/invoices/${id}`, () => {
+    const reason = str(form, "reason");
+    if (!reason) throw new Error("Give a reason so the supplier and the auditor can follow the decision");
+    rejectInvoice(id, me.id, reason, form.get("duplicate") === "1");
+    return form.get("duplicate") === "1" ? "Marked as duplicate" : "Invoice rejected";
+  });
+}
+
+export async function saveCoding(form: FormData) {
+  const me = await currentUser();
+  const id = str(form, "id");
+  await attempt(`/invoices/${id}`, () => {
+    const lineIds = form.getAll("lineId").map(String);
+    updateCoding(id, me.id, {
+      vendorId: str(form, "vendorId") || null,
+      poId: str(form, "poId") || null,
+      dueDate: str(form, "dueDate") || undefined,
+      lines: lineIds.map((lid) => ({
+        id: lid,
+        glAccount: str(form, `gl_${lid}`),
+        costCenter: str(form, `cc_${lid}`),
+        vatCode: str(form, `vat_${lid}`) as VatCode,
+      })),
+    });
+    return "Coding saved and controls run again";
+  });
+}
+
+export async function recheck(form: FormData) {
+  const me = await currentUser();
+  const id = str(form, "id");
+  await attempt(`/invoices/${id}`, () => {
+    evaluateInvoice(id, me.id);
+    return "Controls run again";
+  });
+}
+
+export async function createRun(form: FormData) {
+  const me = await currentUser();
+  await attempt("/payments", () => {
+    const ids = form.getAll("invoice").map(String);
+    createPaymentRun(ids, str(form, "date") || today(), me.id);
+    return `Payment run created with ${ids.length} invoice(s). Download the SEPA file and upload it in the bank.`;
+  });
+}
+
+export async function uploadStatement(form: FormData) {
+  const me = await currentUser();
+  const file = form.get("file");
+  await attempt("/bank", async () => {
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CAMT.053 (.xml) file");
+    const r = importCamt(Buffer.from(await file.arrayBuffer()).toString("utf8"), file.name, me.id);
+    return `${r.imported} transactions imported, ${r.matched} matched and booked automatically. Lines still to review: ${r.suggested + r.unmatched}.`;
+  });
+}
+
+export async function simulateStatement() {
+  const me = await currentUser();
+  await attempt("/bank", () => {
+    const r = simulateBankStatement(me.id);
+    return `Demo statement imported: ${r.imported} transactions, ${r.matched} matched and booked automatically. Lines still to review: ${r.suggested + r.unmatched}.`;
+  });
+}
+
+export async function confirmMatch(form: FormData) {
+  const me = await currentUser();
+  await attempt("/bank", () => {
+    applyMatch(str(form, "tx"), me.id);
+    return "Match confirmed and booked";
+  });
+}
+
+export async function matchByHand(form: FormData) {
+  const me = await currentUser();
+  await attempt("/bank", () => {
+    const target = str(form, "target");
+    if (!target) throw new Error("Choose what this transaction pays");
+    const [type, id] = target.split(":");
+    manualMatch(str(form, "tx"), type as "AP_INVOICE" | "AR_INVOICE" | "BANK_FEE", id || null, me.id);
+    return "Transaction matched and booked";
+  });
+}
+
+export async function ignoreTx(form: FormData) {
+  const me = await currentUser();
+  await attempt("/bank", () => {
+    ignoreTransaction(str(form, "tx"), me.id);
+    return "Transaction set aside";
+  });
+}
+
+export async function importAr(form: FormData) {
+  const me = await currentUser();
+  const file = form.get("file");
+  const kind = str(form, "kind");
+  const path = kind === "zzp" ? "/receivables/professionals" : "/receivables";
+  await attempt(path, async () => {
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CSV export from the platform");
+    const csv = Buffer.from(await file.arrayBuffer()).toString("utf8");
+    if (kind === "zzp") return `${importZzpInvoices(csv, me.id)} professional invoices imported`;
+    const r = importServiceInvoices(csv, me.id);
+    return `${r.created} new invoices, ${r.updated} updated`;
+  });
+}
+
+export async function dunning() {
+  const me = await currentUser();
+  await attempt("/receivables", () => `${runDunning(me.id)} dunning letter(s) recorded`);
+}
+
+export async function newIban(form: FormData) {
+  const me = await currentUser();
+  await attempt("/vendors", () => {
+    changeVendorIban(str(form, "vendor"), str(form, "iban"), me.id);
+    return "IBAN changed. Payments to this supplier are blocked until a colleague verifies it.";
+  });
+}
+
+export async function verifyIban(form: FormData) {
+  const me = await currentUser();
+  await attempt("/vendors", () => {
+    verifyVendorIban(str(form, "vendor"), me.id);
+    return "IBAN verified. Waiting invoices were checked again.";
+  });
+}
+
+export async function newPo(form: FormData) {
+  const me = await currentUser();
+  await attempt("/purchase-orders", () => {
+    const kind = str(form, "kind") as "ONE_OFF" | "SUBSCRIPTION";
+    createPurchaseOrder({
+      vendorId: str(form, "vendor"), description: str(form, "description"), kind, period: kind === "SUBSCRIPTION" ? "MONTHLY" : null,
+      amountCents: toCents(str(form, "amount")), costCenter: str(form, "cc"), glAccount: str(form, "gl"),
+      validFrom: str(form, "from") || today(), validTo: str(form, "to") || null, tolerancePct: Number(str(form, "tolerance") || "5"),
+    }, me.id);
+    return "Purchase order created";
+  });
+}
+
+export async function newVendor(form: FormData) {
+  const me = await currentUser();
+  await attempt("/vendors", () => {
+    createVendor({
+      name: str(form, "name"), country: str(form, "country") || "NL", kvk: str(form, "kvk") || null, vatNumber: str(form, "vat") || null,
+      iban: str(form, "iban") || null, paymentMethod: str(form, "method") || "TRANSFER", termsDays: Number(str(form, "terms") || "30"),
+      gl: str(form, "gl"), costCenter: str(form, "cc"), poRequired: form.get("po") === "1",
+    }, me.id);
+    return "Supplier created. Link waiting invoices to it from the invoice's Coding section; a colleague must verify the IBAN before payment.";
+  });
+}
