@@ -36,6 +36,10 @@ npm run reset
 
 Reading PDF invoices with Claude is optional. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. Without it, upload UBL e-invoices (see `samples/`) or key invoices in by hand.
 
+## Deploy a password-protected demo on a VPS
+
+Docker Compose with Caddy (automatic HTTPS) and a demo login: see [deploy/README.md](deploy/README.md) (French).
+
 ## Tests
 
 ```bash

@@ -239,3 +239,12 @@ export async function newVendor(form: FormData) {
     return "Supplier created. Link waiting invoices to it from the invoice's Coding section; a colleague must verify the IBAN before payment.";
   });
 }
+
+export async function resetDemoData() {
+  if (process.env.DEMO_RESET !== "1") redirect("/");
+  const { resetDemo } = await import("@/lib/bootstrap");
+  resetDemo();
+  (await cookies()).set("erp_user", "u_clerk", { path: "/", sameSite: "lax" });
+  revalidatePath("/", "layout");
+  redirect("/?ok=Demo+data+reset");
+}

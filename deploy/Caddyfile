@@ -1,0 +1,6 @@
+# DOMAIN in .env: a domain name pointing at this server gets HTTPS automatically.
+# Leave it as :80 to serve plain HTTP on the server's IP address.
+{$DOMAIN::80} {
+	encode gzip
+	reverse_proxy app:3100
+}

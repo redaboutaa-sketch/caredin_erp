@@ -22,6 +22,10 @@ function open(): DatabaseSync {
   return db;
 }
 
+export function dbPath(): string {
+  return DB_PATH;
+}
+
 export function db(): DatabaseSync {
   return open();
 }

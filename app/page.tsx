@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { dashboard } from "@/lib/services/kpi";
 import { listInvoices } from "@/lib/services/ap";
-import { Eur, Head, Status } from "@/components/ui";
+import { Eur, Flash, Head, Status } from "@/components/ui";
 import { formatEur } from "@/lib/domain/money";
 import { today } from "@/lib/db";
 
-export default function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
   const k = dashboard();
   const exceptions = listInvoices("EXCEPTION").slice(0, 6);
   const maxAging = Math.max(1, ...k.aging.flatMap((a) => [a.ap, a.ar]));
@@ -13,6 +14,7 @@ export default function Dashboard() {
     <>
       <Head title="Finance dashboard" sub={`Position on ${today()}. Payables, receivables and the bank in one place, fed by the platform exports and the bank statement.`} />
 
+      <Flash ok={sp.ok} error={sp.error} />
       <div className="tiles">
         <div className="tile"><div className="l">Open payables</div><div className="v">{formatEur(k.openAp)}</div><div className="h muted">{formatEur(k.overdueAp)} overdue</div></div>
         <div className="tile"><div className="l">To pay in the next 7 days</div><div className="v">{formatEur(k.dueSoon)}</div><div className="h"><Link href="/payments">Prepare payment run</Link></div></div>

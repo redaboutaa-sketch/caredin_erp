@@ -7,6 +7,7 @@ import { approvalQueue } from "@/lib/services/ap";
 import { get, setting } from "@/lib/db";
 import { Nav } from "@/components/Nav";
 import { UserSwitch } from "@/components/UserSwitch";
+import { resetDemoData } from "@/app/actions";
 
 export const metadata: Metadata = { title: "CaredIn Finance Hub", description: "Invoice management POC: purchase-to-pay, payables, receivables, bank." };
 export const dynamic = "force-dynamic";
@@ -56,6 +57,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Nav groups={groups} />
             <div className="who">
               <UserSwitch users={users()} current={me.id} />
+              {process.env.DEMO_RESET === "1" && (
+                <form action={resetDemoData} style={{ marginTop: 10 }}>
+                  <button className="btn" type="submit" style={{ width: "100%", justifyContent: "center" }}>Reset demo data</button>
+                </form>
+              )}
             </div>
           </aside>
           <main className="main">{children}</main>
