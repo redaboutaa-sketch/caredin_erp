@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       items: [
         { href: "/receivables", label: "Receivables", count: n("SELECT COUNT(*) AS n FROM ar_invoices WHERE paid_at IS NULL AND final_notice_at IS NOT NULL"), tone: "crit" as const },
         { href: "/receivables/professionals", label: "Professionals' invoices" },
+        { href: "/monthly-invoice", label: "Monthly invoice (UBL)" },
       ],
     },
     {

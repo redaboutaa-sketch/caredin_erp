@@ -11,6 +11,15 @@ export interface ParsedInvoiceLine {
   netCents: number;
   vatPercent: number;
   vatCategory: string;
+  // Optional detail used by monthly invoices with one line per worked day.
+  id?: string;
+  unitCode?: string;
+  unitPriceCents?: number;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  accountingCost?: string | null;
+  note?: string | null;
+  itemId?: string | null;
 }
 
 export interface ParsedInvoice {
@@ -28,6 +37,13 @@ export interface ParsedInvoice {
   grossCents: number;
   lines: ParsedInvoiceLine[];
   orderReference: string | null;
+  buyerReference?: string | null;
+  accountingCost?: string | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  customerName?: string | null;
+  customerKvk?: string | null;
+  exemptionReason?: string | null;
 }
 
 export function parseUbl(xml: string): ParsedInvoice {
@@ -52,6 +68,14 @@ export function parseUbl(xml: string): ParsedInvoice {
       netCents: toCents(text(l.LineExtensionAmount)),
       vatPercent: Number(text(tax.Percent) || "0"),
       vatCategory: text(tax.ID) || "S",
+      id: text(l.ID) || undefined,
+      unitCode: (l.InvoicedQuantity && typeof l.InvoicedQuantity === "object" ? String(l.InvoicedQuantity["@unitCode"] ?? "") : "") || undefined,
+      unitPriceCents: l.Price?.PriceAmount !== undefined ? toCents(text(l.Price.PriceAmount)) : undefined,
+      periodStart: text(l.InvoicePeriod?.StartDate) || null,
+      periodEnd: text(l.InvoicePeriod?.EndDate) || null,
+      accountingCost: text(l.AccountingCost) || null,
+      note: text(l.Note) || null,
+      itemId: text(l.Item?.SellersItemIdentification?.ID) || null,
     };
   });
 
@@ -72,5 +96,12 @@ export function parseUbl(xml: string): ParsedInvoice {
     grossCents,
     lines,
     orderReference: text(inv.OrderReference?.ID) || null,
+    buyerReference: text(inv.BuyerReference) || null,
+    accountingCost: text(inv.AccountingCost) || null,
+    periodStart: text(inv.InvoicePeriod?.StartDate) || null,
+    periodEnd: text(inv.InvoicePeriod?.EndDate) || null,
+    customerName: text(arr(inv.AccountingCustomerParty?.Party?.PartyName)[0]?.Name) || text(inv.AccountingCustomerParty?.Party?.PartyLegalEntity?.RegistrationName) || null,
+    customerKvk: text(inv.AccountingCustomerParty?.Party?.PartyLegalEntity?.CompanyID) || null,
+    exemptionReason: text(arr(arr(inv.TaxTotal)[0]?.TaxSubtotal)[0]?.TaxCategory?.TaxExemptionReason) || null,
   };
 }

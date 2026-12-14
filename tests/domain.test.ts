@@ -169,6 +169,14 @@ describe("reconciliation", () => {
   it("matches card payments by supplier name and amount", () => {
     expect(proposeMatch({ amountCents: -4999, counterpartyName: "CLOUDHOST INC", counterpartyIban: null, remittance: null, endToEndId: null }, ctx).id).toBe("ap2");
   });
+  it("picks the closest invoice when a subscription has the same amount every month", () => {
+    const c = { ...ctx, apOpen: [
+      { id: "oct", invoiceNumber: "A-10", grossCents: 4999, invoiceDate: "2026-10-13", vendorName: "Cloud", vendorIban: null, vendorKeywords: ["cloudhost"] },
+      { id: "nov", invoiceNumber: "A-11", grossCents: 4999, invoiceDate: "2026-11-13", vendorName: "Cloud", vendorIban: null, vendorKeywords: ["cloudhost"] },
+    ] };
+    const m = proposeMatch({ bookingDate: "2026-11-14", amountCents: -4999, counterpartyName: "CLOUDHOST INC", counterpartyIban: null, remittance: null, endToEndId: null }, c);
+    expect(m).toMatchObject({ id: "nov", confidence: 0.95 });
+  });
   it("matches customer payments on invoice number", () => {
     expect(proposeMatch({ amountCents: 36300, counterpartyName: "De Linde", counterpartyIban: null, remittance: "Factuur CS2026-0012", endToEndId: null }, ctx)).toMatchObject({ type: "AR_INVOICE", confidence: 0.99 });
   });

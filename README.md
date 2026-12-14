@@ -47,7 +47,7 @@ Docker Compose with Caddy (automatic HTTPS) and a demo login: see [deploy/README
 npm test
 ```
 
-36 tests cover the business rules:
+40 tests cover the business rules:
 - duplicate detection, PO and contract matching, controls, approval routing and segregation of duties;
 - VAT and reverse charge, postings, VAT return, dunning and statutory collection costs;
 - payment proposal and reconciliation rules;
@@ -66,6 +66,7 @@ npm test
 | Bank reconciliation | CAMT.053 import, confidence-scored matching, review queue, demo bank simulator |
 | Receivables | Platform-fee invoices, dunning schedule of the platform, paid-status export back to the platform |
 | Professionals' invoices | Read-only monitor of zzp invoices: late payers, pending akkoord (CaredIn never handles this money) |
+| Monthly invoice (UBL) | A professional's month: one declaration per worked day, one monthly invoice (header + one line per day) as a Peppol UBL file, checked line by line against approved hours as an institution's ERP would |
 | Suppliers / Purchase orders | Master data, IBAN-change fraud hold, contracts with tolerance |
 | Ledger & VAT | Trial balance, VAT boxes 1a/4a/4b/5b, journal |
 | Audit trail | Every human and automatic action |

@@ -44,10 +44,10 @@ function context(): ReconcileContext {
       "SELECT it.end_to_end_id, it.invoice_id, it.amount_cents FROM payment_run_items it JOIN ap_invoices i ON i.id = it.invoice_id WHERE i.status = 'SCHEDULED'",
     ).map((r) => ({ endToEndId: r.end_to_end_id, invoiceId: r.invoice_id, amountCents: r.amount_cents })),
     apOpen: all<any>(
-      `SELECT i.id, i.invoice_number, i.gross_cents, v.name, v.iban, v.match_keywords FROM ap_invoices i JOIN vendors v ON v.id = i.vendor_id
+      `SELECT i.id, i.invoice_number, i.invoice_date, i.gross_cents, v.name, v.iban, v.match_keywords FROM ap_invoices i JOIN vendors v ON v.id = i.vendor_id
        WHERE i.status IN ('APPROVED','SCHEDULED')`,
     ).map((r) => ({
-      id: r.id, invoiceNumber: r.invoice_number, grossCents: r.gross_cents, vendorName: r.name, vendorIban: r.iban,
+      id: r.id, invoiceNumber: r.invoice_number, grossCents: r.gross_cents, invoiceDate: r.invoice_date, vendorName: r.name, vendorIban: r.iban,
       vendorKeywords: (r.match_keywords ?? "").split(",").map((k: string) => k.trim().toLowerCase()).filter(Boolean),
     })),
     arOpen: all<any>("SELECT id, invoice_number, gross_cents, customer_name FROM ar_invoices WHERE paid_at IS NULL").map((r) => ({
@@ -64,7 +64,7 @@ export function autoReconcile(actor: string | null) {
   let suggested = 0;
   for (const t of open) {
     const p = proposeMatch(
-      { amountCents: t.amount_cents, counterpartyName: t.counterparty_name, counterpartyIban: t.counterparty_iban, remittance: t.remittance, endToEndId: t.end_to_end_id },
+      { bookingDate: t.booking_date, amountCents: t.amount_cents, counterpartyName: t.counterparty_name, counterpartyIban: t.counterparty_iban, remittance: t.remittance, endToEndId: t.end_to_end_id },
       context(),
     );
     if (p.type === "NONE") {

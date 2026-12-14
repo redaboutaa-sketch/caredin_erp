@@ -8,6 +8,7 @@ import { normalizeIban } from "./iban";
 export const AUTO_THRESHOLD = 0.95;
 
 export interface BankTx {
+  bookingDate?: string;
   amountCents: number;
   counterpartyName: string | null;
   counterpartyIban: string | null;
@@ -21,6 +22,7 @@ export interface ReconcileContext {
     id: string;
     invoiceNumber: string;
     grossCents: number;
+    invoiceDate?: string;
     vendorName: string;
     vendorIban: string | null;
     vendorKeywords: string[];
@@ -80,6 +82,17 @@ export function proposeMatch(tx: BankTx, ctx: ReconcileContext): MatchProposal {
       // A card statement carries the merchant name: exact amount + merchant name of a single open invoice is reliable.
       const inName = byKeyword[0].vendorKeywords.some((k) => k && name.includes(k));
       return { type: "AP_INVOICE", id: byKeyword[0].id, confidence: inName ? 0.95 : 0.9, reason: "Supplier name and exact amount (card payment)" };
+    }
+    if (byKeyword.length > 1 && tx.bookingDate) {
+      // Same subscription amount every month: take the invoice dated closest to the charge,
+      // and trust it only when the next candidate is clearly further away.
+      const dist = (d?: string) => (d ? Math.abs(Date.parse(tx.bookingDate!) - Date.parse(d)) / 86_400_000 : Infinity);
+      const ranked = [...byKeyword].sort((a, b) => dist(a.invoiceDate) - dist(b.invoiceDate));
+      const [best, next] = ranked;
+      if (dist(best.invoiceDate) <= 7) {
+        const clear = dist(next.invoiceDate) >= 20;
+        return { type: "AP_INVOICE", id: best.id, confidence: clear ? 0.95 : 0.8, reason: "Supplier name, exact amount and closest invoice date (card payment)" };
+      }
     }
     if (ctx.feeKeywords.some((k) => name.includes(k) || (tx.remittance ?? "").toLowerCase().includes(k)) && amount < 10_000) {
       return { type: "BANK_FEE", confidence: 0.96, reason: "Bank charges" };
