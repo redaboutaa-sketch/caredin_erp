@@ -16,6 +16,8 @@ It does not modify the CaredIn platform. It is fed by the platform's exports and
 3. [Interface contract with the platform](docs/03-interface-caredin.md): CSV formats, bank formats, future API.
 4. [Demo script](docs/04-scenario-demo.md): 15 minutes, step by step.
 5. [Integration specification CaredIn ↔ Finance Hub](docs/05-integration-spec.md) (English): read API, payment write-back, signed events, security, rollout.
+6. [Daily work, monthly invoice](docs/06-monthly-invoicing.md) (English, [PDF](docs/06-monthly-invoicing.pdf)): the daily declaration / monthly invoice principle and its legal limits.
+7. [Prompts for the CaredIn platform](docs/07-caredin-api-prompts.md) (English): five Claude Code prompts implementing the platform prerequisites.
 
 ## Run it
 
