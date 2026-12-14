@@ -15,6 +15,7 @@ It does not modify the CaredIn platform. It is fed by the platform's exports and
 2. [ERP proposal](docs/02-proposition-erp.md): scope, target process, approval rules, automation, build vs buy, roadmap.
 3. [Interface contract with the platform](docs/03-interface-caredin.md): CSV formats, bank formats, future API.
 4. [Demo script](docs/04-scenario-demo.md): 15 minutes, step by step.
+5. [Integration specification CaredIn ↔ Finance Hub](docs/05-integration-spec.md) (English): read API, payment write-back, signed events, security, rollout.
 
 ## Run it
 
