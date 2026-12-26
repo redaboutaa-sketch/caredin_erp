@@ -4,8 +4,8 @@ const nextConfig = {
   devIndicators: false,
   // Self-contained server bundle for the Docker image (deploy/).
   output: "standalone",
-  // node:sqlite is a Node built-in; keep server code on the Node.js runtime.
-  serverExternalPackages: [],
+  // Database drivers stay outside the bundle and run on the Node.js runtime.
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
   experimental: { serverActions: { bodySizeLimit: "10mb" } },
 };
 export default nextConfig;

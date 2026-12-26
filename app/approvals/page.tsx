@@ -5,8 +5,8 @@ import { Eur, Head, roleLabel } from "@/components/ui";
 
 export default async function Approvals() {
   const me = await currentUser();
-  const mine = approvalQueue(me.id);
-  const others = listInvoices("PENDING_APPROVAL").filter((i) => !mine.some((m) => m.id === i.id));
+  const mine = await approvalQueue(me.id);
+  const others = (await listInvoices("PENDING_APPROVAL")).filter((i) => !mine.some((m) => m.id === i.id));
   const steps = (json: string | null) => (JSON.parse(json ?? "[]") as string[]).map(roleLabel).join(" → ");
   return (
     <>

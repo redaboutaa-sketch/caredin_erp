@@ -7,7 +7,7 @@ const NEXT: Record<string, string> = { REMINDER: "Payment reminder", NOTICE: "No
 
 export default async function Receivables({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const rows = receivables();
+  const rows = await receivables();
   const due = rows.filter((r) => r.nextAction);
   return (
     <>

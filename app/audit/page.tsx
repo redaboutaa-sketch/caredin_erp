@@ -2,8 +2,8 @@ import Link from "next/link";
 import { auditTrail } from "@/lib/services/audit";
 import { Head } from "@/components/ui";
 
-export default function Audit() {
-  const rows = auditTrail(undefined, undefined, 300);
+export default async function Audit() {
+  const rows = await auditTrail(undefined, undefined, 300);
   const href = (e: string, id: string | null) => (e === "ap_invoice" && id ? `/invoices/${id}` : e === "vendor" ? "/vendors" : e === "bank_transaction" ? "/bank" : e === "payment_run" ? "/payments" : null);
   return (
     <>

@@ -21,7 +21,7 @@ It does not modify the CaredIn platform. It is fed by the platform's exports and
 
 ## Run it
 
-Requires Node.js 22.13 or later (uses the built-in `node:sqlite`, no native dependency).
+Requires Node.js 22 or later. The database is PostgreSQL: set `DATABASE_URL` to use a server; without it, local development and the tests run on an embedded PostgreSQL (PGlite) with the same SQL and the same migrations, so nothing has to be installed.
 
 ```bash
 npm install
@@ -31,7 +31,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3100. The demo database is created in `data/finance.db` on first start, with dates relative to today. To start again from scratch, stop the server, then:
+Open http://localhost:3100. The demo database is created on first start (in `data/pgdata` when no `DATABASE_URL` is set), with dates relative to today. To start again from scratch, stop the server, then:
 
 ```bash
 npm run reset
@@ -82,9 +82,9 @@ lib/extract/    PDF reading with Claude (structured output)
 lib/demo/       UBL / CAMT builders and the bank simulator
 lib/seed.ts     demo data, generated through the real services
 app/            Next.js pages and server actions
-db/schema.sql   database schema (portable to PostgreSQL)
+db/migrations/  database schema, as numbered SQL migrations (applied on start, or with `npm run migrate`)
 samples/        files to try the upload and import screens
 docs/           audit, proposal, interface, demo script
 ```
 
-Stack: Next.js 15, React 19, TypeScript, SQLite (`node:sqlite`), `fast-xml-parser`, Anthropic SDK, Vitest.
+Stack: Next.js 15, React 19, TypeScript, PostgreSQL (`pg`, PGlite for tests and local development), `fast-xml-parser`, Anthropic SDK, Vitest.

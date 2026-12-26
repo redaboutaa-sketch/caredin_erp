@@ -14,16 +14,16 @@ import { Eur, Flash, Head, Status, roleLabel, method } from "@/components/ui";
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
   const sp = await searchParams;
-  const d = invoiceDetail(id);
+  const d = await invoiceDetail(id);
   if (!d) notFound();
   const me = await currentUser();
   const { invoice: inv, vendor, lines, checks, required, approvals, pos } = d;
   const editable = ["RECEIVED", "EXCEPTION", "PENDING_APPROVAL"].includes(inv.status);
-  const canAct = approvalStatus(id, me.id);
-  const gl = glAccounts().filter((a) => a.type === "EXPENSE");
-  const cc = costCenters();
-  const trail = auditTrail("ap_invoice", id);
-  const entry = all<{ account: string; name: string; debit_cents: number; credit_cents: number; vat_box: string | null; cost_center: string | null }>(
+  const canAct = await approvalStatus(id, me.id);
+  const gl = (await glAccounts()).filter((a) => a.type === "EXPENSE");
+  const cc = await costCenters();
+  const trail = await auditTrail("ap_invoice", id);
+  const entry = await all<{ account: string; name: string; debit_cents: number; credit_cents: number; vat_box: string | null; cost_center: string | null }>(
     `SELECT l.account, a.name, l.debit_cents, l.credit_cents, l.vat_box, l.cost_center FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
      JOIN gl_accounts a ON a.code = l.account WHERE e.source_type = 'AP_INVOICE' AND e.source_id = ? ORDER BY l.debit_cents DESC`, id,
   );
@@ -90,7 +90,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           <label>Supplier
             <select id="vendorId" name="vendorId" defaultValue={inv.vendor_id ?? ""} disabled={!editable}>
               <option value="">Unknown supplier</option>
-              {vendors().map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+              {(await vendors()).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select>
           </label>
           <label>Purchase order / contract

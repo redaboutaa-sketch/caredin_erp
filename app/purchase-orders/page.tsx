@@ -5,7 +5,7 @@ import { Eur, Flash, Head, Status } from "@/components/ui";
 
 export default async function PurchaseOrders({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const pos = purchaseOrders();
+  const pos = await purchaseOrders();
   return (
     <>
       <Head title="Purchase orders and contracts" sub="Every purchase is committed before the invoice arrives: a one-off PO with a budget, or a subscription contract with an expected monthly amount. Invoices are matched against them automatically." />
@@ -31,12 +31,12 @@ export default async function PurchaseOrders({ searchParams }: { searchParams: P
 
       <h2>New purchase order</h2>
       <form action={newPo} className="card form">
-        <label>Supplier<select id="po-vendor" name="vendor" required>{vendors().map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+        <label>Supplier<select id="po-vendor" name="vendor" required>{(await vendors()).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
         <label>Type<select id="po-kind" name="kind"><option value="ONE_OFF">One-off</option><option value="SUBSCRIPTION">Monthly contract</option></select></label>
         <label>Amount excl. VAT<input id="po-amount" name="amount" inputMode="decimal" required /></label>
         <label>Tolerance %<input id="po-tol" name="tolerance" type="number" defaultValue={5} min={0} /></label>
-        <label>Cost center<select id="po-cc" name="cc">{costCenters().map((c) => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}</select></label>
-        <label>Ledger account<select id="po-gl" name="gl">{glAccounts().filter((a) => a.type === "EXPENSE").map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></label>
+        <label>Cost center<select id="po-cc" name="cc">{(await costCenters()).map((c) => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}</select></label>
+        <label>Ledger account<select id="po-gl" name="gl">{(await glAccounts()).filter((a) => a.type === "EXPENSE").map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></label>
         <label>Valid from<input id="po-from" name="from" type="date" defaultValue={today()} /></label>
         <label>Valid until<input id="po-to" name="to" type="date" /></label>
         <label style={{ gridColumn: "1 / -1" }}>Description<input id="po-desc" name="description" required /></label>

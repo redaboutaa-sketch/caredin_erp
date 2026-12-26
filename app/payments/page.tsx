@@ -10,8 +10,8 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const me = await currentUser();
   const date = sp.date ?? today();
   const horizon = Number(sp.horizon ?? "14");
-  const p = paymentProposal(date, horizon);
-  const runs = paymentRuns();
+  const p = await paymentProposal(date, horizon);
+  const runs = await paymentRuns();
   const allowed = ["FINANCE_MANAGER", "OWNER"].includes(me.role);
   return (
     <>

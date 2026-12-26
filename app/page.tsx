@@ -7,8 +7,8 @@ import { today } from "@/lib/db";
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const k = dashboard();
-  const exceptions = listInvoices("EXCEPTION").slice(0, 6);
+  const k = await dashboard();
+  const exceptions = (await listInvoices("EXCEPTION")).slice(0, 6);
   const maxAging = Math.max(1, ...k.aging.flatMap((a) => [a.ap, a.ar]));
   return (
     <>

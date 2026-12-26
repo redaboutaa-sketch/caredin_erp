@@ -9,9 +9,9 @@ export default async function Ledger({ searchParams }: { searchParams: Promise<R
   const sp = await searchParams;
   const from = sp.from ?? addDays(today(), -90);
   const to = sp.to ?? today();
-  const tb = trialBalance(from, to);
-  const vat = vatReturnFor(from, to);
-  const entries = journal(40);
+  const tb = await trialBalance(from, to);
+  const vat = await vatReturnFor(from, to);
+  const entries = await journal(40);
   const totD = tb.reduce((s, r) => s + r.debit, 0);
   const totC = tb.reduce((s, r) => s + r.credit, 0);
   return (

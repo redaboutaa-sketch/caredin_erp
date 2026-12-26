@@ -13,7 +13,7 @@ const SOURCE: Record<string, string> = { UBL: "E-invoice (UBL)", PDF_AI: "PDF re
 export default async function Inbox({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const status = sp.status ?? "";
-  const rows = listInvoices(status || undefined);
+  const rows = await listInvoices(status || undefined);
   return (
     <>
       <Head title="Invoice inbox" sub="Every supplier invoice enters here: as a UBL e-invoice (Peppol), as a PDF read by AI, or keyed in by hand. Controls run on arrival." />

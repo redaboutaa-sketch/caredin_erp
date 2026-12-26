@@ -10,7 +10,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "zzp-facturen.csv": "Platform export of professionals' invoices (read-only monitor).",
 };
 
-export default function Samples() {
+export default async function Samples() {
   const dir = path.join(process.cwd(), "samples");
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith(".")) : [];
   return (

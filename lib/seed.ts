@@ -84,36 +84,36 @@ function inv(v: VendorSeed, number: string, date: string, netCents: number, desc
   };
 }
 
-function ingestAt(p: ParsedInvoice, date: string, by = "u_clerk", source: "UBL" | "MANUAL" | "PDF_AI" = "UBL", confidence: number | null = null) {
+async function ingestAt(p: ParsedInvoice, date: string, by = "u_clerk", source: "UBL" | "MANUAL" | "PDF_AI" = "UBL", confidence: number | null = null) {
   return ingestInvoice(p, { source, enteredBy: by, receivedAt: `${date}T09:00:00.000Z`, fileName: source === "UBL" ? `${p.invoiceNumber}.xml` : source === "PDF_AI" ? `${p.invoiceNumber}.pdf` : null, confidence });
 }
 
-export function seed(): void {
+export async function seed(): Promise<void> {
   const T = today();
   const ins = (sql: string, ...p: (string | number | null)[]) => run(sql, ...p);
 
-  ins("INSERT INTO settings (key, value) VALUES ('company_name', 'CaredIn B.V. (demo)'), ('company_iban', ?), ('company_bic', 'INGBNL2A')", COMPANY_IBAN);
-  for (const u of USERS) ins("INSERT INTO users (id, name, email, role, cost_center) VALUES (?, ?, ?, ?, ?)", ...u);
-  for (const g of GL) ins("INSERT INTO gl_accounts (code, name, type) VALUES (?, ?, ?)", ...g);
-  for (const c of COST_CENTERS) ins("INSERT INTO cost_centers (code, name, owner_id, annual_budget_cents) VALUES (?, ?, ?, ?)", ...c);
+  await ins("INSERT INTO settings (key, value) VALUES ('company_name', 'CaredIn B.V. (demo)'), ('company_iban', ?), ('company_bic', 'INGBNL2A')", COMPANY_IBAN);
+  for (const u of USERS) await ins("INSERT INTO users (id, name, email, role, cost_center) VALUES (?, ?, ?, ?, ?)", ...u);
+  for (const g of GL) await ins("INSERT INTO gl_accounts (code, name, type) VALUES (?, ?, ?)", ...g);
+  for (const c of COST_CENTERS) await ins("INSERT INTO cost_centers (code, name, owner_id, annual_budget_cents) VALUES (?, ?, ?, ?)", ...c);
   for (const v of VENDORS) {
-    ins(`INSERT INTO vendors (id, name, country, kvk, vat_number, iban, bic, email, default_gl, default_cost_center, payment_method, payment_terms_days, po_required, match_keywords, created_at)
+    await ins(`INSERT INTO vendors (id, name, country, kvk, vat_number, iban, bic, email, default_gl, default_cost_center, payment_method, payment_terms_days, po_required, match_keywords, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       v.id, v.name, v.country, v.kvk ?? null, v.vat ?? null, v.iban ?? null, v.bic ?? null, null, v.gl, v.cc, v.method, v.terms, v.poRequired === false ? 0 : 1, v.keywords, addDays(T, -400));
   }
 
   // Contracts (subscriptions) and purchase orders.
   let n = 0;
-  const po = (vendor: string, desc: string, kind: string, amount: number, cc: string, gl: string, from: string, by: string, tol = 5) => {
+  const po = async (vendor: string, desc: string, kind: string, amount: number, cc: string, gl: string, from: string, by: string, tol = 5) => {
     n++;
     const id = `po_${n}`;
-    ins(`INSERT INTO purchase_orders (id, number, vendor_id, description, kind, period, amount_cents, tolerance_pct, cost_center, gl_account, valid_from, valid_to, status, requested_by, approved_by, created_at)
+    await ins(`INSERT INTO purchase_orders (id, number, vendor_id, description, kind, period, amount_cents, tolerance_pct, cost_center, gl_account, valid_from, valid_to, status, requested_by, approved_by, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'OPEN', ?, 'u_fin', ?)`,
       id, `${kind === "SUBSCRIPTION" ? "CT" : "PO"}-2026-${String(n).padStart(4, "0")}`, vendor, desc, kind, kind === "SUBSCRIPTION" ? "MONTHLY" : null, amount, tol, cc, gl, from, by, `${from}T08:00:00.000Z`);
   };
-  for (const v of VENDORS.filter((x) => x.monthly)) po(v.id, v.contract!, "SUBSCRIPTION", v.monthly!, v.cc, v.gl, "2026-01-01", v.cc === "PLAT" ? "u_plat" : "u_ops", v.method === "CARD" ? 10 : 5);
-  po("v_vandijk", "iOS app sprint Q4 (fixed scope)", "ONE_OFF", 1_400_000, "PLAT", "4200", addDays(T, -90), "u_plat");
-  po("v_groei", "LinkedIn campaign for care institutions", "ONE_OFF", 600_000, "SALES", "4100", addDays(T, -70), "u_sales");
+  for (const v of VENDORS.filter((x) => x.monthly)) await po(v.id, v.contract!, "SUBSCRIPTION", v.monthly!, v.cc, v.gl, "2026-01-01", v.cc === "PLAT" ? "u_plat" : "u_ops", v.method === "CARD" ? 10 : 5);
+  await po("v_vandijk", "iOS app sprint Q4 (fixed scope)", "ONE_OFF", 1_400_000, "PLAT", "4200", addDays(T, -90), "u_plat");
+  await po("v_groei", "LinkedIn campaign for care institutions", "ONE_OFF", 600_000, "SALES", "4100", addDays(T, -70), "u_sales");
 
   // Monthly subscription invoices for the last three months (small variations within tolerance).
   const months = [
@@ -129,48 +129,48 @@ export function seed(): void {
       if (v.method === "CARD") net = Math.round(net * (1 + ((v.name.length + m.date.charCodeAt(9)) % 7) / 100)); // usage-based
       if (v.id === "v_vercel" && m.key === "M0") net = Math.round(v.monthly! * 1.31); // usage spike
       const number = `${v.id.slice(2, 6).toUpperCase()}-${m.date.slice(0, 7).replace("-", "")}-${String(100 + v.name.length)}`;
-      ids[`${v.id}_${m.key}`] = ingestAt(inv(v, number, m.date, net, v.contract!), m.date);
+      ids[`${v.id}_${m.key}`] = await ingestAt(inv(v, number, m.date, net, v.contract!), m.date);
     }
   }
 
   const V = Object.fromEntries(VENDORS.map((v) => [v.id, v]));
   // KPN invoice received twice (e-mail and portal).
-  const kpnNumber = get<{ invoice_number: string }>("SELECT invoice_number FROM ap_invoices WHERE id = ?", ids.v_kpn_M1)!.invoice_number;
-  ingestAt(inv(V.v_kpn, kpnNumber.replace(/-/g, " "), months[1].date, V.v_kpn.monthly!, V.v_kpn.contract!), addDays(months[1].date, 3), "u_clerk", "PDF_AI", 0.97);
+  const kpnNumber = (await get<{ invoice_number: string }>("SELECT invoice_number FROM ap_invoices WHERE id = ?", ids.v_kpn_M1))!.invoice_number;
+  await ingestAt(inv(V.v_kpn, kpnNumber.replace(/-/g, " "), months[1].date, V.v_kpn.monthly!, V.v_kpn.contract!), addDays(months[1].date, 3), "u_clerk", "PDF_AI", 0.97);
 
   // Office rent: approved by the cost-center owner.
-  ids.werk_M0 = ingestAt(inv(V.v_werkplek, `WU-${T.slice(0, 4)}-${T.slice(5, 7)}11`, addDays(T, -1), 145_000, "Office space, 6 desks"), addDays(T, -1));
-  for (const k of ["v_werkplek_M2", "v_werkplek_M1"]) approveInvoice(ids[k], "u_ops", null);
+  ids.werk_M0 = await ingestAt(inv(V.v_werkplek, `WU-${T.slice(0, 4)}-${T.slice(5, 7)}11`, addDays(T, -1), 145_000, "Office space, 6 desks"), addDays(T, -1));
+  for (const k of ["v_werkplek_M2", "v_werkplek_M1"]) await approveInvoice(ids[k], "u_ops", null);
 
   // Development work against the one-off PO.
-  ids.vd1 = ingestAt(inv(V.v_vandijk, "VDS-2026-031", addDays(T, -45), 560_000, "iOS app: onboarding and check-in screens (70 h)"), addDays(T, -44));
-  approveInvoice(ids.vd1, "u_plat", "Delivered and accepted in TestFlight");
-  approveInvoice(ids.vd1, "u_fin", null);
-  ids.vd2 = ingestAt(inv(V.v_vandijk, "VDS-2026-038", addDays(T, -6), 620_000, "iOS app: invoices and payments screens (77.5 h)"), addDays(T, -5));
-  ids.vd3 = ingestAt(inv(V.v_vandijk, "VDS-2026-041", addDays(T, -1), 300_000, "iOS app: extra work push notifications (37.5 h)"), T);
+  ids.vd1 = await ingestAt(inv(V.v_vandijk, "VDS-2026-031", addDays(T, -45), 560_000, "iOS app: onboarding and check-in screens (70 h)"), addDays(T, -44));
+  await approveInvoice(ids.vd1, "u_plat", "Delivered and accepted in TestFlight");
+  await approveInvoice(ids.vd1, "u_fin", null);
+  ids.vd2 = await ingestAt(inv(V.v_vandijk, "VDS-2026-038", addDays(T, -6), 620_000, "iOS app: invoices and payments screens (77.5 h)"), addDays(T, -5));
+  ids.vd3 = await ingestAt(inv(V.v_vandijk, "VDS-2026-041", addDays(T, -1), 300_000, "iOS app: extra work push notifications (37.5 h)"), T);
 
   // Marketing campaign, then a bank-detail change just before the next invoice (fraud scenario).
-  ids.gr1 = ingestAt(inv(V.v_groei, "GB-24117", addDays(T, -40), 240_000, "Campaign set-up and first month"), addDays(T, -39));
-  approveInvoice(ids.gr1, "u_sales", null);
+  ids.gr1 = await ingestAt(inv(V.v_groei, "GB-24117", addDays(T, -40), 240_000, "Campaign set-up and first month"), addDays(T, -39));
+  await approveInvoice(ids.gr1, "u_sales", null);
 
   // Legal advice above 10k: three approvals.
-  ids.mj = ingestAt(inv(V.v_meijer, "2026/0457", addDays(T, -8), 1_250_000, "Advice: platform terms, Waadi and Platform Work Directive"), addDays(T, -7));
-  approveInvoice(ids.mj, "u_ops", null);
+  ids.mj = await ingestAt(inv(V.v_meijer, "2026/0457", addDays(T, -8), 1_250_000, "Advice: platform terms, Waadi and Platform Work Directive"), addDays(T, -7));
+  await approveInvoice(ids.mj, "u_ops", null);
 
   // Unknown supplier, keyed in by hand from a paper invoice.
-  ingestAt({
+  await ingestAt({
     supplierName: "Drukkerij Noord", supplierCountry: "NL", supplierVat: null, supplierKvk: null, supplierIban: "NL64INGB1568670355",
     invoiceNumber: "DN-8812", invoiceDate: addDays(T, -4), dueDate: addDays(T, 10), currency: "EUR", netCents: 12_000, vatCents: 2_520, grossCents: 14_520,
     orderReference: null, lines: [{ description: "Business cards and flyers", quantity: 1, netCents: 12_000, vatPercent: 21, vatCategory: "S" }],
   }, addDays(T, -3), "u_clerk", "MANUAL");
 
   // Payment runs for transfer invoices.
-  const runA = createPaymentRun([ids.v_werkplek_M2, ids.v_smit_M2].filter(Boolean), addDays(T, -50), "u_fin");
-  const runB = createPaymentRun([ids.v_werkplek_M1, ids.v_smit_M1, ids.vd1, ids.gr1].filter(Boolean), addDays(T, -14), "u_fin");
+  const runA = await createPaymentRun([ids.v_werkplek_M2, ids.v_smit_M2].filter(Boolean), addDays(T, -50), "u_fin");
+  const runB = await createPaymentRun([ids.v_werkplek_M1, ids.v_smit_M1, ids.vd1, ids.gr1].filter(Boolean), addDays(T, -14), "u_fin");
 
-  changeVendorIban("v_groei", "NL48ABNA1492847641", "u_clerk");
-  run("UPDATE vendors SET iban_changed_at = ? WHERE id = 'v_groei'", `${addDays(T, -4)}T10:12:00.000Z`);
-  ids.gr2 = ingestAt(inv(V.v_groei, "GB-24188", addDays(T, -3), 180_000, "Campaign month 2"), addDays(T, -3));
+  await changeVendorIban("v_groei", "NL48ABNA1492847641", "u_clerk");
+  await run("UPDATE vendors SET iban_changed_at = ? WHERE id = 'v_groei'", `${addDays(T, -4)}T10:12:00.000Z`);
+  ids.gr2 = await ingestAt(inv(V.v_groei, "GB-24188", addDays(T, -3), 180_000, "Campaign month 2"), addDays(T, -3));
 
   // Platform-fee invoices (ServiceFactuur) exported by the platform.
   const ar: string[] = ["factuurNummer;factuurDatum;vervalDatum;instelling;kvk;email;uren;bedragExclBtw;btwBedrag;totaalInclBtw;betaaldAt;herinneringAt;aanmaningAt;veertienDagenBriefAt"];
@@ -219,14 +219,14 @@ export function seed(): void {
       }
     }
   });
-  importServiceInvoices(ar.join("\n"), "u_fin");
+  await importServiceInvoices(ar.join("\n"), "u_fin");
 
   // Bank statements: card and direct-debit charges, payment runs, customer receipts, bank fees.
   const debits: CamtEntryInput[] = [];
   for (const m of months.slice(0, 2)) {
     for (const v of VENDORS.filter((x) => x.monthly && x.method !== "TRANSFER")) {
       const id = ids[`${v.id}_${m.key}`];
-      const row = get<{ gross_cents: number; invoice_number: string }>("SELECT gross_cents, invoice_number FROM ap_invoices WHERE id = ?", id)!;
+      const row = (await get<{ gross_cents: number; invoice_number: string }>("SELECT gross_cents, invoice_number FROM ap_invoices WHERE id = ?", id))!;
       debits.push({
         date: addDays(m.date, v.method === "CARD" ? 1 : 6), amountCents: -row.gross_cents, name: v.bankName,
         remittance: v.method === "DIRECT_DEBIT" ? `Incasso ${v.name} ${row.invoice_number}` : `Kaartbetaling ${v.bankName}`,
@@ -234,8 +234,8 @@ export function seed(): void {
     }
   }
   for (const r of [runA, runB]) {
-    const runRow = get<{ execution_date: string }>("SELECT execution_date FROM payment_runs WHERE id = ?", r)!;
-    for (const it of all<{ end_to_end_id: string; amount_cents: number; name: string; iban: string; invoice_number: string }>(
+    const runRow = (await get<{ execution_date: string }>("SELECT execution_date FROM payment_runs WHERE id = ?", r))!;
+    for (const it of await all<{ end_to_end_id: string; amount_cents: number; name: string; iban: string; invoice_number: string }>(
       `SELECT it.end_to_end_id, it.amount_cents, v.name, v.iban, i.invoice_number FROM payment_run_items it JOIN ap_invoices i ON i.id = it.invoice_id
        JOIN vendors v ON v.id = i.vendor_id WHERE it.payment_run_id = ?`, r,
     )) {
@@ -254,8 +254,8 @@ export function seed(): void {
   const s2 = everything.filter((e) => e.date > split);
   const opening = 8_500_000;
   const close1 = s1.reduce((s, e) => s + e.amountCents, opening);
-  importCamt(buildCamt053({ id: `ING-${split.replace(/-/g, "")}-01`, iban: COMPANY_IBAN, from: addDays(T, -70), to: split, openingCents: opening, entries: s1 }), "ing-statement-1.xml", "u_fin");
-  importCamt(buildCamt053({ id: `ING-${addDays(T, -3).replace(/-/g, "")}-02`, iban: COMPANY_IBAN, from: addDays(split, 1), to: addDays(T, -3), openingCents: close1, entries: s2 }), "ing-statement-2.xml", "u_fin");
+  await importCamt(buildCamt053({ id: `ING-${split.replace(/-/g, "")}-01`, iban: COMPANY_IBAN, from: addDays(T, -70), to: split, openingCents: opening, entries: s1 }), "ing-statement-1.xml", "u_fin");
+  await importCamt(buildCamt053({ id: `ING-${addDays(T, -3).replace(/-/g, "")}-02`, iban: COMPANY_IBAN, from: addDays(split, 1), to: addDays(T, -3), openingCents: close1, entries: s2 }), "ing-statement-2.xml", "u_fin");
 
   // Professionals' invoices to institutions (read-only monitor).
   const zzp: string[] = ["factuurNummer;soort;professional;instelling;status;bedrag;ingediendAt;goedgekeurdAt;akkoordAt;verzondenOp;vervaldatum;betaaldAt;betaaldBevestigdDoor;overgedragenAan;incassoNodig"];
@@ -276,12 +276,12 @@ export function seed(): void {
       i === 10 ? "Factoring Nederland B.V." : "", i === 3 ? "true" : "false",
     ].join(";"));
   }
-  importZzpInvoices(zzp.join("\n"), "u_fin");
+  await importZzpInvoices(zzp.join("\n"), "u_fin");
 
   // The seed runs in one go; give the back-dated invoices realistic approval dates
   // (touchless the same day, human approvals within two working days).
-  run(`UPDATE ap_invoices SET approved_at = CASE
+  await run(`UPDATE ap_invoices SET approved_at = CASE
          WHEN id IN (SELECT entity_id FROM audit_log WHERE action = 'AUTO_APPROVED') THEN received_at
-         ELSE substr(datetime(received_at, '+2 days'), 1, 10) || 'T15:30:00.000Z' END
+         ELSE to_char(substr(received_at, 1, 10)::date + 2, 'YYYY-MM-DD') || 'T15:30:00.000Z' END
        WHERE approved_at IS NOT NULL`);
 }

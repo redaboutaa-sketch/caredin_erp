@@ -13,25 +13,25 @@ export const metadata: Metadata = { title: "CaredIn Finance Hub", description: "
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  ensureSeeded();
+  await ensureSeeded();
   const me = await currentUser();
-  const n = (sql: string) => get<{ n: number }>(sql)?.n ?? 0;
+  const n = async (sql: string) => (await get<{ n: number }>(sql))?.n ?? 0;
   const groups = [
     { title: "Overview", items: [{ href: "/", label: "Dashboard" }] },
     {
       title: "Purchase to pay",
       items: [
-        { href: "/inbox", label: "Invoice inbox", count: n("SELECT COUNT(*) AS n FROM ap_invoices WHERE status = 'EXCEPTION'"), tone: "crit" as const },
-        { href: "/approvals", label: "My approvals", count: approvalQueue(me.id).length, tone: "crit" as const },
-        { href: "/payments", label: "Payment runs", count: n("SELECT COUNT(*) AS n FROM ap_invoices WHERE status = 'APPROVED'"), tone: "n" as const },
+        { href: "/inbox", label: "Invoice inbox", count: await n("SELECT COUNT(*) AS n FROM ap_invoices WHERE status = 'EXCEPTION'"), tone: "crit" as const },
+        { href: "/approvals", label: "My approvals", count: (await approvalQueue(me.id)).length, tone: "crit" as const },
+        { href: "/payments", label: "Payment runs", count: await n("SELECT COUNT(*) AS n FROM ap_invoices WHERE status = 'APPROVED'"), tone: "n" as const },
         { href: "/purchase-orders", label: "Purchase orders" },
-        { href: "/vendors", label: "Suppliers", count: n("SELECT COUNT(*) AS n FROM vendors WHERE iban_verified = 0"), tone: "crit" as const },
+        { href: "/vendors", label: "Suppliers", count: await n("SELECT COUNT(*) AS n FROM vendors WHERE iban_verified = 0"), tone: "crit" as const },
       ],
     },
     {
       title: "Order to cash",
       items: [
-        { href: "/receivables", label: "Receivables", count: n("SELECT COUNT(*) AS n FROM ar_invoices WHERE paid_at IS NULL AND final_notice_at IS NOT NULL"), tone: "crit" as const },
+        { href: "/receivables", label: "Receivables", count: await n("SELECT COUNT(*) AS n FROM ar_invoices WHERE paid_at IS NULL AND final_notice_at IS NOT NULL"), tone: "crit" as const },
         { href: "/receivables/professionals", label: "Professionals' invoices" },
         { href: "/monthly-invoice", label: "Monthly invoice (UBL)" },
       ],
@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     {
       title: "Bank & ledger",
       items: [
-        { href: "/bank", label: "Bank reconciliation", count: n("SELECT COUNT(*) AS n FROM bank_transactions WHERE status IN ('UNMATCHED','SUGGESTED')"), tone: "crit" as const },
+        { href: "/bank", label: "Bank reconciliation", count: await n("SELECT COUNT(*) AS n FROM bank_transactions WHERE status IN ('UNMATCHED','SUGGESTED')"), tone: "crit" as const },
         { href: "/ledger", label: "Ledger & VAT" },
         { href: "/audit", label: "Audit trail" },
       ],
@@ -54,10 +54,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <div className="shell">
           <aside className="side">
-            <div className="brand">CaredIn Finance Hub<small>{setting("company_name", "CaredIn B.V.")} · POC</small></div>
+            <div className="brand">CaredIn Finance Hub<small>{await setting("company_name", "CaredIn B.V.")} · POC</small></div>
             <Nav groups={groups} />
             <div className="who">
-              <UserSwitch users={users()} current={me.id} />
+              <UserSwitch users={await users()} current={me.id} />
               {process.env.DEMO_RESET === "1" && (
                 <form action={resetDemoData} style={{ marginTop: 10 }}>
                   <button className="btn" type="submit" style={{ width: "100%", justifyContent: "center" }}>Reset demo data</button>

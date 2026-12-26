@@ -7,11 +7,11 @@ import { Eur, Flash, Head, Status } from "@/components/ui";
 
 export default async function Bank({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const txs = transactions();
+  const txs = await transactions();
   const review = txs.filter((t) => t.status === "SUGGESTED" || t.status === "UNMATCHED");
   const done = txs.filter((t) => t.status === "MATCHED" || t.status === "IGNORED");
-  const items = openItemsForManualMatch();
-  const statements = all<{ statement_id: string; iban: string; from_date: string; to_date: string; closing_cents: number; file_name: string }>(
+  const items = await openItemsForManualMatch();
+  const statements = await all<{ statement_id: string; iban: string; from_date: string; to_date: string; closing_cents: number; file_name: string }>(
     "SELECT * FROM bank_statements ORDER BY to_date DESC, imported_at DESC",
   );
   return (

@@ -1,7 +1,9 @@
--- CaredIn Finance Hub - schema (SQLite, Postgres-compatible types where possible).
--- All amounts are stored in euro cents (INTEGER) to avoid rounding errors.
+-- CaredIn Finance Hub - initial schema (PostgreSQL).
+-- Amounts are stored in euro cents (BIGINT) to avoid rounding errors.
+-- Dates and timestamps are ISO 8601 text (YYYY-MM-DD or UTC timestamp), as the domain rules compare them as strings.
+-- A migration file is never edited once applied: add a new numbered file instead.
 
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
@@ -9,20 +11,20 @@ CREATE TABLE IF NOT EXISTS users (
   cost_center TEXT
 );
 
-CREATE TABLE IF NOT EXISTS gl_accounts (
+CREATE TABLE gl_accounts (
   code TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   type TEXT NOT NULL CHECK (type IN ('ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE'))
 );
 
-CREATE TABLE IF NOT EXISTS cost_centers (
+CREATE TABLE cost_centers (
   code TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   owner_id TEXT REFERENCES users(id),
-  annual_budget_cents INTEGER NOT NULL DEFAULT 0
+  annual_budget_cents BIGINT NOT NULL DEFAULT 0
 );
 
-CREATE TABLE IF NOT EXISTS vendors (
+CREATE TABLE vendors (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   country TEXT NOT NULL,
@@ -43,15 +45,15 @@ CREATE TABLE IF NOT EXISTS vendors (
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS purchase_orders (
+CREATE TABLE purchase_orders (
   id TEXT PRIMARY KEY,
   number TEXT NOT NULL UNIQUE,
   vendor_id TEXT NOT NULL REFERENCES vendors(id),
   description TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('ONE_OFF','SUBSCRIPTION')),
   period TEXT CHECK (period IN ('MONTHLY','QUARTERLY','YEARLY')),
-  amount_cents INTEGER NOT NULL,
-  tolerance_pct REAL NOT NULL DEFAULT 5,
+  amount_cents BIGINT NOT NULL,
+  tolerance_pct DOUBLE PRECISION NOT NULL DEFAULT 5,
   cost_center TEXT NOT NULL REFERENCES cost_centers(code),
   gl_account TEXT NOT NULL REFERENCES gl_accounts(code),
   valid_from TEXT NOT NULL,
@@ -62,7 +64,7 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS ap_invoices (
+CREATE TABLE ap_invoices (
   id TEXT PRIMARY KEY,
   vendor_id TEXT REFERENCES vendors(id),
   vendor_name_raw TEXT,
@@ -70,14 +72,14 @@ CREATE TABLE IF NOT EXISTS ap_invoices (
   invoice_date TEXT NOT NULL,
   due_date TEXT NOT NULL,
   currency TEXT NOT NULL DEFAULT 'EUR',
-  net_cents INTEGER NOT NULL,
-  vat_cents INTEGER NOT NULL,
-  gross_cents INTEGER NOT NULL,
+  net_cents BIGINT NOT NULL,
+  vat_cents BIGINT NOT NULL,
+  gross_cents BIGINT NOT NULL,
   po_id TEXT REFERENCES purchase_orders(id),
   status TEXT NOT NULL CHECK (status IN ('RECEIVED','EXCEPTION','PENDING_APPROVAL','APPROVED','SCHEDULED','PAID','REJECTED','DUPLICATE')),
   source TEXT NOT NULL CHECK (source IN ('UBL','PDF_AI','MANUAL')),
   file_name TEXT,
-  extraction_confidence REAL,
+  extraction_confidence DOUBLE PRECISION,
   checks_json TEXT,
   required_approvals_json TEXT,
   entered_by TEXT REFERENCES users(id),
@@ -87,22 +89,22 @@ CREATE TABLE IF NOT EXISTS ap_invoices (
   payment_run_id TEXT,
   posted INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS ap_invoices_status ON ap_invoices(status);
-CREATE INDEX IF NOT EXISTS ap_invoices_vendor ON ap_invoices(vendor_id, invoice_number);
+CREATE INDEX ap_invoices_status ON ap_invoices(status);
+CREATE INDEX ap_invoices_vendor ON ap_invoices(vendor_id, invoice_number);
 
-CREATE TABLE IF NOT EXISTS ap_invoice_lines (
+CREATE TABLE ap_invoice_lines (
   id TEXT PRIMARY KEY,
   invoice_id TEXT NOT NULL REFERENCES ap_invoices(id) ON DELETE CASCADE,
   description TEXT NOT NULL,
-  quantity REAL NOT NULL DEFAULT 1,
-  net_cents INTEGER NOT NULL,
+  quantity DOUBLE PRECISION NOT NULL DEFAULT 1,
+  net_cents BIGINT NOT NULL,
   vat_code TEXT NOT NULL,
-  vat_cents INTEGER NOT NULL,
+  vat_cents BIGINT NOT NULL,
   gl_account TEXT REFERENCES gl_accounts(code),
   cost_center TEXT REFERENCES cost_centers(code)
 );
 
-CREATE TABLE IF NOT EXISTS approvals (
+CREATE TABLE approvals (
   id TEXT PRIMARY KEY,
   invoice_id TEXT NOT NULL REFERENCES ap_invoices(id) ON DELETE CASCADE,
   role TEXT NOT NULL,
@@ -112,28 +114,28 @@ CREATE TABLE IF NOT EXISTS approvals (
   decided_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS payment_runs (
+CREATE TABLE payment_runs (
   id TEXT PRIMARY KEY,
   reference TEXT NOT NULL UNIQUE,
   execution_date TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('EXPORTED','RECONCILED')),
-  total_cents INTEGER NOT NULL,
+  total_cents BIGINT NOT NULL,
   item_count INTEGER NOT NULL,
   xml TEXT NOT NULL,
   created_by TEXT REFERENCES users(id),
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS payment_run_items (
+CREATE TABLE payment_run_items (
   id TEXT PRIMARY KEY,
   payment_run_id TEXT NOT NULL REFERENCES payment_runs(id),
   invoice_id TEXT NOT NULL REFERENCES ap_invoices(id),
   end_to_end_id TEXT NOT NULL UNIQUE,
-  amount_cents INTEGER NOT NULL
+  amount_cents BIGINT NOT NULL
 );
 
 -- Receivables: CaredIn's own platform-fee invoices (ServiceFactuur), imported from the platform.
-CREATE TABLE IF NOT EXISTS ar_invoices (
+CREATE TABLE ar_invoices (
   id TEXT PRIMARY KEY,
   invoice_number TEXT NOT NULL UNIQUE,
   customer_name TEXT NOT NULL,
@@ -141,10 +143,10 @@ CREATE TABLE IF NOT EXISTS ar_invoices (
   customer_email TEXT,
   invoice_date TEXT NOT NULL,
   due_date TEXT NOT NULL,
-  hours REAL,
-  net_cents INTEGER NOT NULL,
-  vat_cents INTEGER NOT NULL,
-  gross_cents INTEGER NOT NULL,
+  hours DOUBLE PRECISION,
+  net_cents BIGINT NOT NULL,
+  vat_cents BIGINT NOT NULL,
+  gross_cents BIGINT NOT NULL,
   paid_at TEXT,
   paid_source TEXT,
   reminder_at TEXT,
@@ -155,14 +157,14 @@ CREATE TABLE IF NOT EXISTS ar_invoices (
 );
 
 -- Pass-through monitor: professional (zzp) invoices to institutions. Read-only for CaredIn: no money flows.
-CREATE TABLE IF NOT EXISTS zzp_invoices (
+CREATE TABLE zzp_invoices (
   id TEXT PRIMARY KEY,
   invoice_number TEXT NOT NULL UNIQUE,
   kind TEXT NOT NULL CHECK (kind IN ('DECLARATIE','VERZAMELFACTUUR')),
   professional TEXT NOT NULL,
   institution TEXT NOT NULL,
   status TEXT NOT NULL,
-  amount_cents INTEGER NOT NULL,
+  amount_cents BIGINT NOT NULL,
   submitted_at TEXT,
   approved_at TEXT,
   accepted_at TEXT,
@@ -175,35 +177,35 @@ CREATE TABLE IF NOT EXISTS zzp_invoices (
   imported_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS bank_statements (
+CREATE TABLE bank_statements (
   id TEXT PRIMARY KEY,
   statement_id TEXT NOT NULL UNIQUE,
   iban TEXT NOT NULL,
   from_date TEXT,
   to_date TEXT,
-  opening_cents INTEGER,
-  closing_cents INTEGER,
+  opening_cents BIGINT,
+  closing_cents BIGINT,
   file_name TEXT,
   imported_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS bank_transactions (
+CREATE TABLE bank_transactions (
   id TEXT PRIMARY KEY,
   statement_id TEXT NOT NULL REFERENCES bank_statements(id),
   booking_date TEXT NOT NULL,
-  amount_cents INTEGER NOT NULL,
+  amount_cents BIGINT NOT NULL,
   counterparty_name TEXT,
   counterparty_iban TEXT,
   remittance TEXT,
   end_to_end_id TEXT,
   match_type TEXT NOT NULL DEFAULT 'NONE' CHECK (match_type IN ('NONE','AP_INVOICE','AR_INVOICE','BANK_FEE')),
   match_id TEXT,
-  match_confidence REAL,
+  match_confidence DOUBLE PRECISION,
   match_reason TEXT,
   status TEXT NOT NULL DEFAULT 'UNMATCHED' CHECK (status IN ('UNMATCHED','SUGGESTED','MATCHED','IGNORED'))
 );
 
-CREATE TABLE IF NOT EXISTS journal_entries (
+CREATE TABLE journal_entries (
   id TEXT PRIMARY KEY,
   entry_date TEXT NOT NULL,
   source_type TEXT NOT NULL,
@@ -213,19 +215,19 @@ CREATE TABLE IF NOT EXISTS journal_entries (
   UNIQUE (source_type, source_id)
 );
 
-CREATE TABLE IF NOT EXISTS journal_lines (
+CREATE TABLE journal_lines (
   id TEXT PRIMARY KEY,
   entry_id TEXT NOT NULL REFERENCES journal_entries(id) ON DELETE CASCADE,
   account TEXT NOT NULL REFERENCES gl_accounts(code),
-  debit_cents INTEGER NOT NULL DEFAULT 0,
-  credit_cents INTEGER NOT NULL DEFAULT 0,
+  debit_cents BIGINT NOT NULL DEFAULT 0,
+  credit_cents BIGINT NOT NULL DEFAULT 0,
   vat_code TEXT,
   vat_box TEXT,
-  vat_base_cents INTEGER,
+  vat_base_cents BIGINT,
   cost_center TEXT
 );
 
-CREATE TABLE IF NOT EXISTS audit_log (
+CREATE TABLE audit_log (
   id TEXT PRIMARY KEY,
   at TEXT NOT NULL,
   actor TEXT,
@@ -234,9 +236,9 @@ CREATE TABLE IF NOT EXISTS audit_log (
   entity_id TEXT,
   detail TEXT
 );
-CREATE INDEX IF NOT EXISTS audit_entity ON audit_log(entity, entity_id);
+CREATE INDEX audit_entity ON audit_log(entity, entity_id);
 
-CREATE TABLE IF NOT EXISTS settings (
+CREATE TABLE settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );

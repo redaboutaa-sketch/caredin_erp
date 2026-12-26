@@ -5,7 +5,7 @@ import { Eur, Flash, Head, method } from "@/components/ui";
 
 export default async function Vendors({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const list = vendors();
+  const list = await vendors();
   return (
     <>
       <Head title="Suppliers" sub="Supplier master data drives coding (ledger account, cost center, VAT) and payment. A bank-account change blocks payments until a second person has verified it by calling the supplier on a known number." />
@@ -56,8 +56,8 @@ export default async function Vendors({ searchParams }: { searchParams: Promise<
         <label>IBAN<input id="v-iban" name="iban" /></label>
         <label>Payment<select id="v-method" name="method"><option value="TRANSFER">Bank transfer</option><option value="DIRECT_DEBIT">Direct debit</option><option value="CARD">Card</option></select></label>
         <label>Payment terms (days)<input id="v-terms" name="terms" type="number" defaultValue={30} min={0} /></label>
-        <label>Default ledger account<select id="v-gl" name="gl">{glAccounts().filter((a) => a.type === "EXPENSE").map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></label>
-        <label>Default cost center<select id="v-cc" name="cc">{costCenters().map((c) => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}</select></label>
+        <label>Default ledger account<select id="v-gl" name="gl">{(await glAccounts()).filter((a) => a.type === "EXPENSE").map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}</select></label>
+        <label>Default cost center<select id="v-cc" name="cc">{(await costCenters()).map((c) => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}</select></label>
         <label className="row" style={{ display: "flex" }}><input type="checkbox" name="po" value="1" defaultChecked /> purchase order required</label>
         <button className="btn primary" type="submit">Create supplier</button>
       </form>

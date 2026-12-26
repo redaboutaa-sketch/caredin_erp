@@ -50,10 +50,10 @@ export async function uploadInvoice(form: FormData) {
     const buf = Buffer.from(await file.arrayBuffer());
     let id: string;
     if (file.name.toLowerCase().endsWith(".xml")) {
-      id = ingestInvoice(parseUbl(buf.toString("utf8")), { source: "UBL", enteredBy: me.id, fileName: file.name, confidence: 1 });
+      id = await ingestInvoice(parseUbl(buf.toString("utf8")), { source: "UBL", enteredBy: me.id, fileName: file.name, confidence: 1 });
     } else if (buf.subarray(0, 4).toString() === "%PDF") {
       const { invoice, confidence } = await extractInvoiceFromPdf(buf);
-      id = ingestInvoice(invoice, { source: "PDF_AI", enteredBy: me.id, fileName: file.name, confidence });
+      id = await ingestInvoice(invoice, { source: "PDF_AI", enteredBy: me.id, fileName: file.name, confidence });
     } else throw new Error("Only UBL e-invoices (.xml) and PDF files are accepted");
     return { to: `/invoices/${id}`, message: `Invoice read from ${file.name} and checked` };
   });
@@ -61,7 +61,7 @@ export async function uploadInvoice(form: FormData) {
 
 export async function manualInvoice(form: FormData) {
   const me = await currentUser();
-  await attempt("/inbox", () => {
+  await attempt("/inbox", async () => {
     const net = toCents(str(form, "net"));
     const vatPct = Number(str(form, "vatPct") || "21");
     const vat = Math.round((net * vatPct) / 100);
@@ -72,7 +72,7 @@ export async function manualInvoice(form: FormData) {
       lines: [{ description: str(form, "description") || "Invoice", quantity: 1, netCents: net, vatPercent: vatPct, vatCategory: vatPct > 0 ? "S" : "AE" }],
     };
     if (!parsed.supplierName || !parsed.invoiceNumber || !parsed.invoiceDate || !net) throw new Error("Supplier, number, date and amount are required");
-    const id = ingestInvoice(parsed, { source: "MANUAL", enteredBy: me.id });
+    const id = await ingestInvoice(parsed, { source: "MANUAL", enteredBy: me.id });
     return { to: `/invoices/${id}`, message: `Invoice ${parsed.invoiceNumber} registered and checked` };
   });
 }
@@ -80,8 +80,8 @@ export async function manualInvoice(form: FormData) {
 export async function approve(form: FormData) {
   const me = await currentUser();
   const id = str(form, "id");
-  await attempt(`/invoices/${id}`, () => {
-    approveInvoice(id, me.id, str(form, "comment") || null);
+  await attempt(`/invoices/${id}`, async () => {
+    await approveInvoice(id, me.id, str(form, "comment") || null);
     return "Approval recorded";
   });
 }
@@ -89,10 +89,10 @@ export async function approve(form: FormData) {
 export async function reject(form: FormData) {
   const me = await currentUser();
   const id = str(form, "id");
-  await attempt(`/invoices/${id}`, () => {
+  await attempt(`/invoices/${id}`, async () => {
     const reason = str(form, "reason");
     if (!reason) throw new Error("Give a reason so the supplier and the auditor can follow the decision");
-    rejectInvoice(id, me.id, reason, form.get("duplicate") === "1");
+    await rejectInvoice(id, me.id, reason, form.get("duplicate") === "1");
     return form.get("duplicate") === "1" ? "Marked as duplicate" : "Invoice rejected";
   });
 }
@@ -100,9 +100,9 @@ export async function reject(form: FormData) {
 export async function saveCoding(form: FormData) {
   const me = await currentUser();
   const id = str(form, "id");
-  await attempt(`/invoices/${id}`, () => {
+  await attempt(`/invoices/${id}`, async () => {
     const lineIds = form.getAll("lineId").map(String);
-    updateCoding(id, me.id, {
+    await updateCoding(id, me.id, {
       vendorId: str(form, "vendorId") || null,
       poId: str(form, "poId") || null,
       dueDate: str(form, "dueDate") || undefined,
@@ -120,17 +120,17 @@ export async function saveCoding(form: FormData) {
 export async function recheck(form: FormData) {
   const me = await currentUser();
   const id = str(form, "id");
-  await attempt(`/invoices/${id}`, () => {
-    evaluateInvoice(id, me.id);
+  await attempt(`/invoices/${id}`, async () => {
+    await evaluateInvoice(id, me.id);
     return "Controls run again";
   });
 }
 
 export async function createRun(form: FormData) {
   const me = await currentUser();
-  await attempt("/payments", () => {
+  await attempt("/payments", async () => {
     const ids = form.getAll("invoice").map(String);
-    createPaymentRun(ids, str(form, "date") || today(), me.id);
+    await createPaymentRun(ids, str(form, "date") || today(), me.id);
     return `Payment run created with ${ids.length} invoice(s). Download the SEPA file and upload it in the bank.`;
   });
 }
@@ -140,42 +140,42 @@ export async function uploadStatement(form: FormData) {
   const file = form.get("file");
   await attempt("/bank", async () => {
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CAMT.053 (.xml) file");
-    const r = importCamt(Buffer.from(await file.arrayBuffer()).toString("utf8"), file.name, me.id);
+    const r = await importCamt(Buffer.from(await file.arrayBuffer()).toString("utf8"), file.name, me.id);
     return `${r.imported} transactions imported, ${r.matched} matched and booked automatically. Lines still to review: ${r.suggested + r.unmatched}.`;
   });
 }
 
 export async function simulateStatement() {
   const me = await currentUser();
-  await attempt("/bank", () => {
-    const r = simulateBankStatement(me.id);
+  await attempt("/bank", async () => {
+    const r = await simulateBankStatement(me.id);
     return `Demo statement imported: ${r.imported} transactions, ${r.matched} matched and booked automatically. Lines still to review: ${r.suggested + r.unmatched}.`;
   });
 }
 
 export async function confirmMatch(form: FormData) {
   const me = await currentUser();
-  await attempt("/bank", () => {
-    applyMatch(str(form, "tx"), me.id);
+  await attempt("/bank", async () => {
+    await applyMatch(str(form, "tx"), me.id);
     return "Match confirmed and booked";
   });
 }
 
 export async function matchByHand(form: FormData) {
   const me = await currentUser();
-  await attempt("/bank", () => {
+  await attempt("/bank", async () => {
     const target = str(form, "target");
     if (!target) throw new Error("Choose what this transaction pays");
     const [type, id] = target.split(":");
-    manualMatch(str(form, "tx"), type as "AP_INVOICE" | "AR_INVOICE" | "BANK_FEE", id || null, me.id);
+    await manualMatch(str(form, "tx"), type as "AP_INVOICE" | "AR_INVOICE" | "BANK_FEE", id || null, me.id);
     return "Transaction matched and booked";
   });
 }
 
 export async function ignoreTx(form: FormData) {
   const me = await currentUser();
-  await attempt("/bank", () => {
-    ignoreTransaction(str(form, "tx"), me.id);
+  await attempt("/bank", async () => {
+    await ignoreTransaction(str(form, "tx"), me.id);
     return "Transaction set aside";
   });
 }
@@ -188,38 +188,38 @@ export async function importAr(form: FormData) {
   await attempt(path, async () => {
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a CSV export from the platform");
     const csv = Buffer.from(await file.arrayBuffer()).toString("utf8");
-    if (kind === "zzp") return `${importZzpInvoices(csv, me.id)} professional invoices imported`;
-    const r = importServiceInvoices(csv, me.id);
+    if (kind === "zzp") return `${await importZzpInvoices(csv, me.id)} professional invoices imported`;
+    const r = await importServiceInvoices(csv, me.id);
     return `${r.created} new invoices, ${r.updated} updated`;
   });
 }
 
 export async function dunning() {
   const me = await currentUser();
-  await attempt("/receivables", () => `${runDunning(me.id)} dunning letter(s) recorded`);
+  await attempt("/receivables", async () => `${await runDunning(me.id)} dunning letter(s) recorded`);
 }
 
 export async function newIban(form: FormData) {
   const me = await currentUser();
-  await attempt("/vendors", () => {
-    changeVendorIban(str(form, "vendor"), str(form, "iban"), me.id);
+  await attempt("/vendors", async () => {
+    await changeVendorIban(str(form, "vendor"), str(form, "iban"), me.id);
     return "IBAN changed. Payments to this supplier are blocked until a colleague verifies it.";
   });
 }
 
 export async function verifyIban(form: FormData) {
   const me = await currentUser();
-  await attempt("/vendors", () => {
-    verifyVendorIban(str(form, "vendor"), me.id);
+  await attempt("/vendors", async () => {
+    await verifyVendorIban(str(form, "vendor"), me.id);
     return "IBAN verified. Waiting invoices were checked again.";
   });
 }
 
 export async function newPo(form: FormData) {
   const me = await currentUser();
-  await attempt("/purchase-orders", () => {
+  await attempt("/purchase-orders", async () => {
     const kind = str(form, "kind") as "ONE_OFF" | "SUBSCRIPTION";
-    createPurchaseOrder({
+    await createPurchaseOrder({
       vendorId: str(form, "vendor"), description: str(form, "description"), kind, period: kind === "SUBSCRIPTION" ? "MONTHLY" : null,
       amountCents: toCents(str(form, "amount")), costCenter: str(form, "cc"), glAccount: str(form, "gl"),
       validFrom: str(form, "from") || today(), validTo: str(form, "to") || null, tolerancePct: Number(str(form, "tolerance") || "5"),
@@ -230,8 +230,8 @@ export async function newPo(form: FormData) {
 
 export async function newVendor(form: FormData) {
   const me = await currentUser();
-  await attempt("/vendors", () => {
-    createVendor({
+  await attempt("/vendors", async () => {
+    await createVendor({
       name: str(form, "name"), country: str(form, "country") || "NL", kvk: str(form, "kvk") || null, vatNumber: str(form, "vat") || null,
       iban: str(form, "iban") || null, paymentMethod: str(form, "method") || "TRANSFER", termsDays: Number(str(form, "terms") || "30"),
       gl: str(form, "gl"), costCenter: str(form, "cc"), poRequired: form.get("po") === "1",
@@ -243,7 +243,7 @@ export async function newVendor(form: FormData) {
 export async function resetDemoData() {
   if (process.env.DEMO_RESET !== "1") redirect("/");
   const { resetDemo } = await import("@/lib/bootstrap");
-  resetDemo();
+  await resetDemo();
   (await cookies()).set("erp_user", "u_clerk", { path: "/", sameSite: "lax" });
   revalidatePath("/", "layout");
   redirect("/?ok=Demo+data+reset");

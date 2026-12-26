@@ -4,7 +4,7 @@ import { Eur, Flash, Head } from "@/components/ui";
 
 export default async function Professionals({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const m = zzpMonitor();
+  const m = await zzpMonitor();
   return (
     <>
       <Head title="Professionals' invoices" sub="Read-only view of the invoices professionals send to institutions through the platform. CaredIn never collects or pays this money (Wet DBA, terms art. 4.6): this screen only shows where payments are late so the platform can nudge." />

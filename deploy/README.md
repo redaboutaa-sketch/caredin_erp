@@ -1,7 +1,8 @@
 # Déployer la démo sur un VPS
 
-Le POC tourne dans deux conteneurs Docker :
-- **l'application**, avec sa base SQLite dans un volume persistant ;
+Le POC tourne dans trois conteneurs Docker :
+- **l'application** ;
+- **PostgreSQL 16**, avec ses données dans un volume persistant (la base n'est pas exposée hors du serveur) ;
 - **Caddy**, qui sert l'application en HTTPS et obtient puis renouvelle seul le certificat.
 
 Tout le site est protégé par un identifiant et un mot de passe, puisque le POC n'a pas de comptes utilisateurs. Les données sont fictives.
@@ -33,6 +34,7 @@ Dans `.env`, renseignez :
 | Variable | Valeur |
 |---|---|
 | `DOMAIN` | Le nom de domaine, par exemple `erp-demo.votredomaine.nl`. Laissez `:80` si vous n'en avez pas. |
+| `POSTGRES_PASSWORD` | Le mot de passe de la base de démo, lettres et chiffres uniquement. **Ne laissez pas `change-me-too`.** |
 | `DEMO_USER` | L'identifiant à donner aux owners. |
 | `DEMO_PASSWORD` | Un mot de passe long. **Ne laissez pas `change-me`.** |
 | `DEMO_RESET` | `1` affiche un bouton **Reset demo data** pour repartir des mêmes données avant chaque démo. `0` le masque. |
