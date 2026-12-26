@@ -4,6 +4,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { currentUser } from "@/lib/session";
+import { authMode } from "@/lib/auth/mode";
+import { requireCan } from "@/lib/services/access";
+import { createUser, setUserRole, setUserActive, setCostCenterOwner } from "@/lib/services/users";
 import { today } from "@/lib/db";
 import { toCents } from "@/lib/domain/money";
 import { parseUbl, type ParsedInvoice } from "@/lib/domain/ubl";
@@ -38,6 +41,8 @@ async function attempt(path: string, fn: () => Promise<Outcome> | Outcome): Prom
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 export async function switchUser(form: FormData) {
+  // Demo only: with personal login nobody can act as someone else.
+  if (authMode() !== "demo") redirect("/");
   (await cookies()).set("erp_user", str(form, "user"), { path: "/", sameSite: "lax" });
   redirect(str(form, "back") || "/");
 }
@@ -121,6 +126,7 @@ export async function recheck(form: FormData) {
   const me = await currentUser();
   const id = str(form, "id");
   await attempt(`/invoices/${id}`, async () => {
+    await requireCan(me.id, "invoice:enter");
     await evaluateInvoice(id, me.id);
     return "Controls run again";
   });
@@ -241,10 +247,43 @@ export async function newVendor(form: FormData) {
 }
 
 export async function resetDemoData() {
-  if (process.env.DEMO_RESET !== "1") redirect("/");
+  if (authMode() !== "demo" || process.env.DEMO_RESET !== "1") redirect("/");
   const { resetDemo } = await import("@/lib/bootstrap");
   await resetDemo();
   (await cookies()).set("erp_user", "u_clerk", { path: "/", sameSite: "lax" });
   revalidatePath("/", "layout");
   redirect("/?ok=Demo+data+reset");
+}
+
+export async function addUser(form: FormData) {
+  const me = await currentUser();
+  await attempt("/users", async () => {
+    await createUser({ name: str(form, "name"), email: str(form, "email"), role: str(form, "role") }, me.id);
+    return "Person added. They can sign in once they have a sign-in account for this e-mail address.";
+  });
+}
+
+export async function changeRole(form: FormData) {
+  const me = await currentUser();
+  await attempt("/users", async () => {
+    await setUserRole(str(form, "user"), str(form, "role"), me.id);
+    return "Role changed";
+  });
+}
+
+export async function toggleUser(form: FormData) {
+  const me = await currentUser();
+  await attempt("/users", async () => {
+    const active = str(form, "active") === "1";
+    await setUserActive(str(form, "user"), active, me.id);
+    return active ? "Account reactivated" : "Account deactivated: this person can no longer sign in or act";
+  });
+}
+
+export async function assignCostCenter(form: FormData) {
+  const me = await currentUser();
+  await attempt("/users", async () => {
+    await setCostCenterOwner(str(form, "code"), str(form, "user") || null, me.id);
+    return "Budget owner saved";
+  });
 }

@@ -1,7 +1,9 @@
+import { currentUser } from "@/lib/session";
 import fs from "node:fs";
 import path from "node:path";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
+  await currentUser();
   const name = path.basename((await params).file);
   const file = path.join(process.cwd(), "samples", name);
   if (!fs.existsSync(file)) return new Response("Not found", { status: 404 });

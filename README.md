@@ -39,6 +39,19 @@ npm run reset
 
 Reading PDF invoices with Claude is optional. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. Without it, upload UBL e-invoices (see `samples/`) or key invoices in by hand.
 
+## Sign-in and roles
+
+Two modes, chosen with `AUTH_MODE`:
+
+- `demo` (default outside production): no accounts. A role switcher lets you act as one of the fictitious users, behind one shared password on the demo server.
+- `supabase` (default in production): personal login. Each person signs in with their own e-mail address and password through Supabase Auth; the session is kept in HTTP-only cookies and checked on the server. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `APP_URL`.
+
+Access needs two things: a sign-in account at Supabase (invite people from the Supabase dashboard, and switch public sign-up off), and a line in **Users and roles** with the same e-mail address, added by the owner. The first sign-in links the two. A deactivated user can no longer sign in or act; their history stays.
+
+What each role may do is one table, `lib/domain/permissions.ts`, checked in the services for every change, whatever the screen shows. Segregation of duties on top of it: the person who entered an invoice cannot approve it, the person who changed a bank account cannot verify it, the clerk never creates a payment run, nobody changes their own role, and one active owner always remains. Sign-ins, refused sign-ins and every role change are in the audit trail.
+
+For the Supabase e-mail templates (invitation, password reset), point the link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (or `type=recovery`).
+
 ## Deploy a password-protected demo on a VPS
 
 Docker Compose with Caddy (automatic HTTPS) and a demo login: see [deploy/README.md](deploy/README.md) (French).

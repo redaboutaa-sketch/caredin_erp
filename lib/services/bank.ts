@@ -2,6 +2,7 @@
 
 import { all, get, run, tx, newId, nowIso } from "../db";
 import { audit } from "./audit";
+import { requireCan } from "./access";
 import { post } from "./ledger";
 import { parseCamt053 } from "../domain/camt";
 import { proposeMatch, AUTO_THRESHOLD, type ReconcileContext } from "../domain/reconcile";
@@ -14,6 +15,7 @@ export interface BankTxRow {
 }
 
 export async function importCamt(xml: string, fileName: string, actor: string | null) {
+  await requireCan(actor, "bank:reconcile");
   const statements = parseCamt053(xml);
   let imported = 0;
   let skipped = 0;
@@ -82,6 +84,7 @@ export async function autoReconcile(actor: string | null) {
 }
 
 export async function applyMatch(txId: string, actor: string | null, automatic = false): Promise<void> {
+  if (!automatic) await requireCan(actor, "bank:reconcile");
   const t = await get<BankTxRow>("SELECT * FROM bank_transactions WHERE id = ?", txId);
   if (!t || t.status === "MATCHED" || t.match_type === "NONE") throw new Error("Nothing to confirm");
   const amount = Math.abs(t.amount_cents);
@@ -110,12 +113,14 @@ export async function applyMatch(txId: string, actor: string | null, automatic =
 }
 
 export async function manualMatch(txId: string, type: "AP_INVOICE" | "AR_INVOICE" | "BANK_FEE", targetId: string | null, actor: string): Promise<void> {
+  await requireCan(actor, "bank:reconcile");
   await run("UPDATE bank_transactions SET match_type = ?, match_id = ?, match_confidence = 1, match_reason = 'Matched by hand', status = 'SUGGESTED' WHERE id = ?",
     type, targetId, txId);
   await applyMatch(txId, actor);
 }
 
 export async function ignoreTransaction(txId: string, actor: string): Promise<void> {
+  await requireCan(actor, "bank:reconcile");
   await run("UPDATE bank_transactions SET status = 'IGNORED' WHERE id = ?", txId);
   await audit(actor, "TRANSACTION_IGNORED", "bank_transaction", txId);
 }

@@ -1,9 +1,10 @@
 import { all, get, run, newId, nowIso, tx } from "../db";
 import { audit } from "./audit";
+import { requireCan } from "./access";
 import { normalizeIban, isValidIban } from "../domain/iban";
 import { evaluateInvoice } from "./ap";
 
-export const users = () => all<{ id: string; name: string; email: string; role: string; cost_center: string | null }>("SELECT * FROM users ORDER BY name");
+export const users = () => all<{ id: string; name: string; email: string; role: string; cost_center: string | null }>("SELECT * FROM users WHERE active = 1 ORDER BY name");
 export const user = (id: string) => get<{ id: string; name: string; email: string; role: string; cost_center: string | null }>("SELECT * FROM users WHERE id = ?", id);
 export const glAccounts = () => all<{ code: string; name: string; type: string }>("SELECT * FROM gl_accounts ORDER BY code");
 export const costCenters = () => all<{ code: string; name: string; owner_id: string | null; owner_name: string | null; annual_budget_cents: number }>(
@@ -20,12 +21,14 @@ export async function vendors() {
 
 /** A changed IBAN blocks payments until a second person verifies it by phone (classic invoice fraud). */
 export async function changeVendorIban(vendorId: string, iban: string, actor: string): Promise<void> {
+  await requireCan(actor, "vendor:edit");
   if (!isValidIban(iban)) throw new Error("This IBAN is not valid");
   await run("UPDATE vendors SET iban = ?, iban_changed_at = ?, iban_verified = 0 WHERE id = ?", normalizeIban(iban), nowIso(), vendorId);
   await audit(actor, "VENDOR_IBAN_CHANGED", "vendor", vendorId, { iban: normalizeIban(iban) });
 }
 
 export async function verifyVendorIban(vendorId: string, actor: string): Promise<void> {
+  await requireCan(actor, "vendor:verify_iban");
   const last = await get<{ actor: string | null }>(
     "SELECT actor FROM audit_log WHERE entity = 'vendor' AND entity_id = ? AND action = 'VENDOR_IBAN_CHANGED' ORDER BY at DESC LIMIT 1", vendorId,
   );
@@ -50,6 +53,7 @@ export async function createPurchaseOrder(input: {
   vendorId: string; description: string; kind: "ONE_OFF" | "SUBSCRIPTION"; period: string | null; amountCents: number;
   costCenter: string; glAccount: string; validFrom: string; validTo: string | null; tolerancePct: number;
 }, actor: string): Promise<string> {
+  await requireCan(actor, "po:create");
   const id = newId("po");
   const n = ((await get<{ n: number }>("SELECT COUNT(*) AS n FROM purchase_orders"))?.n ?? 0) + 1;
   const number = `${input.kind === "SUBSCRIPTION" ? "CT" : "PO"}-${new Date().getFullYear()}-${String(n).padStart(4, "0")}`;
@@ -71,6 +75,7 @@ export async function createVendor(input: {
   name: string; country: string; kvk: string | null; vatNumber: string | null; iban: string | null; paymentMethod: string;
   termsDays: number; gl: string; costCenter: string; poRequired: boolean;
 }, actor: string): Promise<string> {
+  await requireCan(actor, "vendor:edit");
   if (!input.name) throw new Error("Give the supplier's name");
   if (input.paymentMethod === "TRANSFER" && (!input.iban || !isValidIban(input.iban))) throw new Error("A supplier paid by transfer needs a valid IBAN");
   const id = newId("v");

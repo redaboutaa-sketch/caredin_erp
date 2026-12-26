@@ -2,6 +2,7 @@
 
 import { all, get, run, tx, newId, nowIso, setting } from "../db";
 import { audit } from "./audit";
+import { requireCan } from "./access";
 import { proposePaymentRun, type PayableInvoice } from "../domain/paymentRun";
 import { buildPain001 } from "../domain/sepa";
 
@@ -21,8 +22,7 @@ export async function paymentProposal(executionDate: string, horizonDays = 7) {
 }
 
 export async function createPaymentRun(invoiceIds: string[], executionDate: string, userId: string): Promise<string> {
-  const user = await get<{ role: string }>("SELECT role FROM users WHERE id = ?", userId);
-  if (!user || !["FINANCE_MANAGER", "OWNER"].includes(user.role)) throw new Error("Only the finance manager or the owner can create a payment run");
+  await requireCan(userId, "payment:create");
   const proposal = await paymentProposal(executionDate, 3650);
   const chosen = proposal.selected.filter((i) => invoiceIds.includes(i.id));
   if (chosen.length === 0) throw new Error("Select at least one payable invoice");

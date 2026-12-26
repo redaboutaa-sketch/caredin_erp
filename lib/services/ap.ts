@@ -2,6 +2,7 @@
 
 import { all, get, run, tx, newId, nowIso, today } from "../db";
 import { audit } from "./audit";
+import { requireCan } from "./access";
 import { post } from "./ledger";
 import { addDays } from "../domain/money";
 import { normalizeIban } from "../domain/iban";
@@ -61,6 +62,7 @@ export interface IngestOptions {
 
 /** Creates a supplier invoice from parsed data, codes it with the supplier defaults and runs the controls. */
 export async function ingestInvoice(parsed: ParsedInvoice, opts: IngestOptions): Promise<string> {
+  await requireCan(opts.enteredBy, "invoice:enter");
   const vendor = await resolveVendor(parsed);
   const id = newId("ap");
   const dueDate = parsed.dueDate ?? addDays(parsed.invoiceDate, vendor?.payment_terms_days ?? 30);
@@ -181,7 +183,7 @@ async function mainCostCenter(id: string): Promise<string | null> {
 
 export async function approvalStatus(id: string, userId: string) {
   const inv = await get<ApInvoiceRow>("SELECT * FROM ap_invoices WHERE id = ?", id);
-  const user = await get<{ id: string; role: Role; cost_center: string | null }>("SELECT * FROM users WHERE id = ?", userId);
+  const user = await get<{ id: string; role: Role; cost_center: string | null }>("SELECT * FROM users WHERE id = ? AND active = 1", userId);
   if (!inv || !user || inv.status !== "PENDING_APPROVAL") return { ok: false, reason: "Not waiting for approval" };
   const decisions = await all<{ user_id: string; role: Role }>("SELECT user_id, role FROM approvals WHERE invoice_id = ? AND decision = 'APPROVED'", id);
   return canApprove(
@@ -208,6 +210,7 @@ export async function approveInvoice(id: string, userId: string, comment: string
 
 export async function rejectInvoice(id: string, userId: string, reason: string, duplicate = false): Promise<void> {
   const inv = await get<ApInvoiceRow>("SELECT * FROM ap_invoices WHERE id = ?", id);
+  await requireCan(userId, "invoice:reject");
   if (!inv || ["APPROVED", "SCHEDULED", "PAID"].includes(inv.status)) throw new Error("This invoice can no longer be rejected");
   await tx(async () => {
     if (inv.status === "PENDING_APPROVAL") {
@@ -226,6 +229,7 @@ export async function updateCoding(
   changes: { vendorId?: string | null; poId?: string | null; dueDate?: string; lines: { id: string; glAccount: string; costCenter: string; vatCode: VatCode }[] },
 ): Promise<void> {
   const inv = await get<ApInvoiceRow>("SELECT * FROM ap_invoices WHERE id = ?", id);
+  await requireCan(userId, "invoice:enter");
   if (!inv || !["RECEIVED", "EXCEPTION", "PENDING_APPROVAL"].includes(inv.status)) throw new Error("Invoice is locked");
   await tx(async () => {
     if (changes.vendorId !== undefined) await run("UPDATE ap_invoices SET vendor_id = ? WHERE id = ?", changes.vendorId, id);

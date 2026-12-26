@@ -4,6 +4,7 @@
 
 import { all, get, run, tx, newId, nowIso, today } from "../db";
 import { audit } from "./audit";
+import { requireCan } from "./access";
 import { post } from "./ledger";
 import { parseCsv, toCsv } from "../domain/csv";
 import { toCents, addDays, daysBetween } from "../domain/money";
@@ -20,6 +21,7 @@ const d = (s: string | undefined) => (s ? s.slice(0, 10) : null);
 
 /** Imports the ServiceFactuur export of the platform. Existing invoices are updated, never duplicated. */
 export async function importServiceInvoices(csv: string, actor: string | null) {
+  await requireCan(actor, "ar:import");
   const rows = parseCsv(csv);
   let created = 0;
   let updated = 0;
@@ -74,6 +76,7 @@ const ACTION_COLUMN = { REMINDER: "reminder_at", NOTICE: "notice_at", FINAL_NOTI
 
 /** Records the dunning letters that are due today (the POC does not send e-mail). */
 export async function runDunning(actor: string | null) {
+  await requireCan(actor, "ar:dunning");
   const due = (await receivables()).filter((r) => r.nextAction);
   await tx(async () => {
     for (const r of due) {
@@ -94,6 +97,7 @@ export async function paidStatusExport(): Promise<string> {
 }
 
 export async function importZzpInvoices(csv: string, actor: string | null) {
+  await requireCan(actor, "ar:import");
   const rows = parseCsv(csv);
   let count = 0;
   await tx(async () => {
