@@ -64,3 +64,7 @@ La première compilation prend quelques minutes. La démo est ensuite sur `https
 - Le POC est une démonstration : il n'a ni comptes utilisateurs ni chiffrement de la base. **N'y mettez aucune vraie donnée** (factures, IBAN, relevés bancaires) tant que l'étape « MVP production » de la feuille de route n'est pas faite.
 - Changez le mot de passe dans `.env`, puis relancez `sudo docker compose up -d`.
 - Le sélecteur de rôle reste visible : chacun peut agir comme n'importe quel utilisateur fictif, c'est voulu pour la démo.
+
+## Support trial
+
+[`support-chatwoot/`](support-chatwoot/README.md) installs the Chatwoot trial on a VPS. Written, not yet started on a server.

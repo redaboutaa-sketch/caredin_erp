@@ -1,0 +1,128 @@
+# Trial installation of Chatwoot (community edition) for CaredIn support, behind
+# the Traefik that already runs on the server. Nothing is published on a host
+# port: only Traefik reaches the web container, and the database and Redis are
+# reachable from inside this stack only.
+#
+# Everything that differs per server is in .env (see .env.example). No secret
+# belongs in this file. Steps and stop points: README.md.
+x-chatwoot: &chatwoot
+  # Community edition (-ce): MIT licence only, without the paid enterprise code.
+  image: chatwoot/chatwoot:${CHATWOOT_VERSION:?set CHATWOOT_VERSION in .env}
+  restart: unless-stopped
+  env_file: .env
+  environment: &chatwoot-env
+    NODE_ENV: production
+    RAILS_ENV: production
+    INSTALLATION_ENV: docker
+    POSTGRES_HOST: postgres
+    POSTGRES_USERNAME: postgres
+    POSTGRES_DATABASE: chatwoot
+    REDIS_URL: redis://redis:6379
+    RAILS_LOG_TO_STDOUT: "true"
+    # Uploaded files stay on this server (volume "storage").
+    ACTIVE_STORAGE_SERVICE: local
+    # Nobody can create an account from the sign-in page.
+    ENABLE_ACCOUNT_SIGNUP: "false"
+    FORCE_SSL: "true"
+    # No usage figures to the vendor, and no push notifications relayed through
+    # the vendor's servers outside the EU (the mobile app then gets no push).
+    DISABLE_TELEMETRY: "true"
+    ENABLE_PUSH_RELAY_SERVER: "false"
+  volumes:
+    - storage:/app/storage
+  security_opt:
+    - no-new-privileges:true
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  rails:
+    <<: *chatwoot
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    entrypoint: docker/entrypoints/rails.sh
+    command: ["bundle", "exec", "rails", "s", "-p", "3000", "-b", "0.0.0.0"]
+    mem_limit: 2g
+    healthcheck:
+      # The header stands in for Traefik: without it the app answers with a redirect to https.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "X-Forwarded-Proto: https", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    networks: [internal, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:?set TRAEFIK_NETWORK in .env}
+      - traefik.http.routers.caredin-support.rule=Host(`${DOMAIN:?set DOMAIN in .env}`)
+      - traefik.http.routers.caredin-support.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.caredin-support.tls=true
+      - traefik.http.routers.caredin-support.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER in .env}
+      - traefik.http.services.caredin-support.loadbalancer.server.port=3000
+
+  sidekiq:
+    <<: *chatwoot
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    mem_limit: 2g
+    networks: [internal]
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chatwoot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chatwoot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks: [internal]
+
+volumes:
+  # Fixed names, so that the backup script finds them whatever the folder is called.
+  storage:
+    name: caredin-support-storage
+  postgres:
+    name: caredin-support-postgres
+  redis:
+    name: caredin-support-redis
+
+networks:
+  internal:
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK}
