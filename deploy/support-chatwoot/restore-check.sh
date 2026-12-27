@@ -15,7 +15,9 @@ age -d -i "$key" -o "$work/db.dump" "$file"
 chmod 755 "$work"; chmod 644 "$work/db.dump"
 
 cid="$(docker run -d -e POSTGRES_PASSWORD=scratch -v "$work:/restore:ro" pgvector/pgvector:pg16)"
-for _ in $(seq 1 30); do docker exec "$cid" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
+# Asked over TCP on purpose: while the image initialises, a temporary server answers on the
+# local socket only and then restarts.
+for _ in $(seq 1 60); do docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break; sleep 1; done
 docker exec "$cid" pg_restore --no-owner --no-privileges --exit-on-error -U postgres -d postgres /restore/db.dump
 docker exec "$cid" psql -At -U postgres -d postgres -c "
 SELECT 'accounts: ' || COUNT(*) FROM accounts;

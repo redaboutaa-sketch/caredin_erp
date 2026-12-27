@@ -4,9 +4,10 @@ Installs Chatwoot (community edition, pinned version) on a VPS in the EU, behind
 Traefik that already runs there. This is the first of the two tool trials decided in
 [`docs/11`](../../docs/11-support-outils-architecture.md).
 
-**Status: written, never started.** The files were checked for syntax and against
-Chatwoot's own installation files (version 4.21.0), but no container was run: the first
-start happens on the server, by following this page. Report what differs.
+**Status: installed once, on 27 December 2026**, on a VPS that already ran Traefik and
+other applications. Install, first administrator, two-step sign-in and a first backup
+worked; what that installation showed is folded into this page. Still not done anywhere:
+restoring a backup, and an upgrade.
 
 **Invented data only.** No real customer, conversation or phone number goes into this
 installation until the conditions at the end of this page are met.
@@ -33,13 +34,13 @@ installation until the conditions at the end of this page are met.
    ```
 
    Set the host name twice (`DOMAIN`, `FRONTEND_URL`), the three Traefik values, and
-   generate the three secrets on the server with the commands written in the file.
+   generate the six secrets on the server with the commands written in the file.
 
-3. **Check the file before anything starts.** This prints the resolved configuration or
-   says which value is missing.
+3. **Check the file before anything starts.** It says what is missing or still an
+   example, and never prints a value.
 
    ```bash
-   docker compose config --quiet && echo ok
+   ./preflight.sh
    ```
 
 4. **Create the database.** Run once; it is also the upgrade command.
@@ -48,8 +49,11 @@ installation until the conditions at the end of this page are met.
    docker compose run --rm rails bundle exec rails db:chatwoot_prepare
    ```
 
-   > **Stop point 1.** The command must end without an error. If it does not, stop and
-   > keep the output: nothing is exposed yet.
+   > **Stop point 1.** The command must end with exit code 0 (`echo $?`). If it does not,
+   > stop and keep the output: nothing is exposed yet.
+   >
+   > One message is expected on an empty database and is harmless:
+   > `Failed to configure AI Agents SDK: ... relation "installation_configs" does not exist`.
 
 5. **Start.**
 
@@ -71,7 +75,17 @@ installation until the conditions at the end of this page are met.
    > **Stop point 3.** Sign out, then check that the sign-in page offers no way to create
    > an account, and that `http://` redirects to `https://`.
 
-7. **Turn on two-step sign-in** for that administrator (Profile settings).
+7. **Turn on two-step sign-in** for that administrator (Profile settings), then sign out
+   and sign in again with the six-digit code, to know that it works before it is needed.
+   If the option is missing, the three `ACTIVE_RECORD_ENCRYPTION_` values are not set.
+
+### If Docker has no address range left
+
+On a server with many Docker networks, a start can fail with "all predefined address
+pools have been fully subnetted". Choose a free private range, set `INTERNAL_SUBNET` in
+`.env`, and add `-f docker-compose.yml -f docker-compose.subnet.yml` to every
+`docker compose` command on this page. `docker network inspect $(docker network ls -q)`
+shows the ranges in use.
 
 ## Backups
 
@@ -88,6 +102,11 @@ older than `BACKUP_KEEP_DAYS`. Schedule it daily, for example:
 
 Copy the files off the server: a backup that only lives next to the data it protects is
 lost with it.
+
+**Keep a copy of `.env` too, in a safe place off the server.** It is not in the backups,
+on purpose: they would then hold their own keys. Without its `SECRET_KEY_BASE` and
+`ACTIVE_RECORD_ENCRYPTION_` values, a restored database cannot be signed in to with
+two-step sign-in.
 
 > **Stop point 4.** On your own computer, with the private key, run
 > `./restore-check.sh <database file> <private key>`. It must end with
