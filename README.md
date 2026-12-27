@@ -136,3 +136,7 @@ docs/           audit, proposal, interface, demo script
 ```
 
 Stack: Next.js 15, React 19, TypeScript, PostgreSQL (`pg`, PGlite for tests and local development), `fast-xml-parser`, Anthropic SDK, Vitest.
+
+## Support demonstration
+
+[`support/`](support/README.md) is a separate small application: the support desk rules of the team's mockup, running on invented data. It is a demonstration, not a product.
