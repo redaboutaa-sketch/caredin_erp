@@ -71,10 +71,12 @@ La première compilation prend quelques minutes. La démo est ensuite sur `https
 
 ## Démo derrière un Traefik existant
 
-Si le serveur a déjà Traefik sur les ports 80 et 443, utilisez `docker-compose.traefik.yml` à la place de `docker-compose.yml` (pas de Caddy, aucun port publié). Ajoutez dans `.env` : `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`.
+Si le serveur a déjà Traefik sur les ports 80 et 443, utilisez `docker-compose.traefik.yml` à la place de `docker-compose.yml` (pas de Caddy, aucun port publié). Renseignez aussi dans `.env` : `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`, avec les valeurs de la configuration de Traefik. `DOMAIN` doit être un vrai nom d'hôte, pas `:80`.
+
+Le réseau `internal` utilise la plage fixe `10.248.121.0/28`. Vérifiez qu'elle est libre sur votre serveur, sinon changez-la dans `docker-compose.traefik.yml`.
 
 ```bash
 sudo docker compose -p caredin-finance-demo -f docker-compose.traefik.yml up -d --build
 ```
 
-Écrit et vérifié en syntaxe seulement ; pas encore confirmé sur un serveur.
+Installé et vérifié sur un serveur le 27 décembre 2026 : santé, accès protégé (401), redirection HTTPS, certificat, base non exposée et limite de requêtes. L'émission d'un nouveau certificat n'a pas été testée : celui d'une démo précédente a été repris.
