@@ -4,5 +4,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { ensureSeeded } = await import("./lib/bootstrap");
     await ensureSeeded();
+    const { startPlatformScheduler } = await import("./lib/integrations/caredin/scheduler");
+    startPlatformScheduler();
   }
 }

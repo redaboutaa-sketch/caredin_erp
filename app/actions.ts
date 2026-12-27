@@ -15,6 +15,8 @@ import { ingestInvoice, approveInvoice, rejectInvoice, updateCoding, evaluateInv
 import { createPaymentRun } from "@/lib/services/payments";
 import { importCamt, applyMatch, manualMatch, ignoreTransaction } from "@/lib/services/bank";
 import { importServiceInvoices, importZzpInvoices, runDunning } from "@/lib/services/ar";
+import { syncPlatform } from "@/lib/services/platform";
+import { releaseWriteback, retryWriteback, sendWritebacks } from "@/lib/services/writeback";
 import { changeVendorIban, verifyVendorIban, createPurchaseOrder, createVendor } from "@/lib/services/masterdata";
 import { extractInvoiceFromPdf } from "@/lib/extract/pdf";
 import { simulateBankStatement } from "@/lib/demo/simulate";
@@ -287,5 +289,35 @@ export async function assignCostCenter(form: FormData) {
   await attempt("/users", async () => {
     await setCostCenterOwner(str(form, "code"), str(form, "user") || null, me.id);
     return "Budget owner saved";
+  });
+}
+
+export async function syncNow() {
+  const me = await currentUser();
+  await attempt("/receivables", async () => {
+    const r = await syncPlatform(me.id);
+    if (!r.ran) return "A collection is already running";
+    if (r.error) throw new Error(`Collection failed: ${r.error}`);
+    const sent = await sendWritebacks();
+    return `Platform: ${r.service?.created ?? 0} new and ${r.service?.updated ?? 0} updated fee invoices, ${(r.professional?.created ?? 0) + (r.professional?.updated ?? 0)} professionals' invoices read` +
+      (sent.sent ? `, ${sent.sent} payment(s) reported` : "");
+  });
+}
+
+export async function releaseReport(form: FormData) {
+  const me = await currentUser();
+  await attempt("/bank", async () => {
+    await releaseWriteback(str(form, "id"), me.id);
+    const r = await sendWritebacks();
+    return r.sent ? "Payment reported to the platform" : "Released; it will be reported at the next run";
+  });
+}
+
+export async function retryReport(form: FormData) {
+  const me = await currentUser();
+  await attempt("/bank", async () => {
+    await retryWriteback(str(form, "id"), me.id);
+    const r = await sendWritebacks();
+    return r.sent ? "Payment reported to the platform" : "Back in the queue; it will be tried again at the next run";
   });
 }

@@ -1,6 +1,7 @@
 import { transactions, openItemsForManualMatch } from "@/lib/services/bank";
 import { isDemo } from "@/lib/env";
-import { uploadStatement, simulateStatement, confirmMatch, matchByHand, ignoreTx } from "@/app/actions";
+import { writebacks } from "@/lib/services/writeback";
+import { uploadStatement, simulateStatement, confirmMatch, matchByHand, ignoreTx, releaseReport, retryReport } from "@/app/actions";
 import { all } from "@/lib/db";
 import { formatEur } from "@/lib/domain/money";
 import { formatIban } from "@/lib/domain/iban";
@@ -12,6 +13,11 @@ export default async function Bank({ searchParams }: { searchParams: Promise<Rec
   const review = txs.filter((t) => t.status === "SUGGESTED" || t.status === "UNMATCHED");
   const done = txs.filter((t) => t.status === "MATCHED" || t.status === "IGNORED");
   const items = await openItemsForManualMatch();
+  const reports = await writebacks();
+  const REPORT: Record<string, [string, string]> = {
+    AWAITING_RELEASE: ["waiting for a person", "warn"], PENDING: ["in the queue", "info"], SENT: ["reported", "ok"],
+    REFUSED: ["refused by the platform", "crit"], NOT_SENT: ["not reported", "warn"], STOPPED: ["stopped after repeated failures", "crit"],
+  };
   const statements = await all<{ statement_id: string; iban: string; from_date: string; to_date: string; closing_cents: number; file_name: string }>(
     "SELECT * FROM bank_statements ORDER BY to_date DESC, imported_at DESC",
   );
@@ -74,6 +80,36 @@ export default async function Bank({ searchParams }: { searchParams: Promise<Rec
           </tbody>
         </table>
       </div>
+
+      {reports.length > 0 && (
+        <>
+          <h2>Payments reported to the platform</h2>
+          <p className="muted">A payment received for one of CaredIn's own invoices is reported to the platform, so nobody ticks “paid” there by hand. A match made by the machine waits here for a person. Only full payments are reported.</p>
+          <div className="tbl">
+            <table>
+              <thead><tr><th>Invoice</th><th>Institution</th><th>Paid on</th><th className="num">Amount</th><th>Report</th><th>Action</th></tr></thead>
+              <tbody>
+                {reports.map((w) => (
+                  <tr key={w.id}>
+                    <td className="mono">{w.invoice_number}</td>
+                    <td>{w.customer_name}</td>
+                    <td className="mono">{w.paid_at}</td>
+                    <td className="num"><Eur cents={w.amount_cents} /></td>
+                    <td>
+                      <span className={`pill ${REPORT[w.status][1]}`}>{REPORT[w.status][0]}</span>
+                      {w.last_error && <div className="muted">{w.last_error}{w.status === "PENDING" && w.next_attempt_at ? ` · next try ${w.next_attempt_at.slice(11, 16)} UTC` : ""}</div>}
+                    </td>
+                    <td>
+                      {w.status === "AWAITING_RELEASE" && <form action={releaseReport}><input type="hidden" name="id" value={w.id} /><button className="btn primary" type="submit">Report to the platform</button></form>}
+                      {w.status === "STOPPED" && <form action={retryReport}><input type="hidden" name="id" value={w.id} /><button className="btn" type="submit">Try again</button></form>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       <h2>Matched</h2>
       <div className="tbl">

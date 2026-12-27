@@ -4,6 +4,7 @@ import { all, get, run, tx, newId, nowIso } from "../db";
 import { audit } from "./audit";
 import { requireCan } from "./access";
 import { post } from "./ledger";
+import { queueWriteback } from "./writeback";
 import { parseCamt053 } from "../domain/camt";
 import { proposeMatch, AUTO_THRESHOLD, type ReconcileContext } from "../domain/reconcile";
 import { postApPayment, postArReceipt, postBankFee } from "../domain/posting";
@@ -104,6 +105,8 @@ export async function applyMatch(txId: string, actor: string | null, automatic =
       const inv = (await get<{ id: string; invoice_number: string; gross_cents: number }>("SELECT * FROM ar_invoices WHERE id = ?", t.match_id!))!;
       if (amount >= inv.gross_cents) await run("UPDATE ar_invoices SET paid_at = ?, paid_source = 'BANK' WHERE id = ?", t.booking_date, inv.id);
       await post("AR_RECEIPT", t.id, t.booking_date, `Payment received for ${inv.invoice_number}`, postArReceipt(amount));
+      await run("UPDATE bank_transactions SET status = 'MATCHED' WHERE id = ?", txId);
+      await queueWriteback(t.id, actor, automatic);
     } else if (t.match_type === "BANK_FEE") {
       await post("BANK_FEE", t.id, t.booking_date, "Bank charges", postBankFee(amount));
     }

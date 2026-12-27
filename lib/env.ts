@@ -5,6 +5,8 @@
 
 export type AppMode = "demo" | "production";
 
+import { isTestAddress } from "./integrations/caredin/config";
+
 type Env = Record<string, string | undefined>;
 
 /** "production" by default on a production build, "demo" otherwise (local development, tests). */
@@ -15,6 +17,7 @@ export function appMode(env: Env = process.env): AppMode {
 }
 
 export const isDemo = (env: Env = process.env) => appMode(env) === "demo";
+
 
 const DEMO_ONLY = ["DEMO_USER", "DEMO_PASSWORD", "DEMO_RESET", "ERP_TODAY"];
 const PRODUCTION_REQUIRED = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "APP_URL"];
@@ -34,6 +37,13 @@ export function environmentProblems(env: Env = process.env): string[] {
     if (env.APP_URL && !/^https:\/\//.test(env.APP_URL) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_URL)) {
       problems.push("APP_URL must be an https address in production");
     }
+  }
+  // The platform holds real personal data: a demo may only call a local or made-up address.
+  const api = env.CAREDIN_API_URL;
+  if (api) {
+    if (!env.CAREDIN_API_KEY) problems.push("CAREDIN_API_KEY must be set when CAREDIN_API_URL is");
+    if (mode === "demo" && !isTestAddress(api)) problems.push("A demo installation must not call a real platform: CAREDIN_API_URL may only be a local or .test/.example address");
+    if (mode === "production" && !/^https:\/\//.test(api) && !isTestAddress(api)) problems.push("CAREDIN_API_URL must be an https address in production");
   }
   return problems;
 }

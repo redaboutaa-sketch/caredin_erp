@@ -13,7 +13,8 @@
     "migrate": "tsx scripts/migrate.ts",
     "reset": "node -e \"require('fs').rmSync('data',{recursive:true,force:true})\"",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fake-platform": "tsx scripts/fake-platform.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.91.0",

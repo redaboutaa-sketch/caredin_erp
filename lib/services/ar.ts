@@ -120,7 +120,7 @@ export async function importZzpInvoices(csv: string, actor: string | null) {
 
 export async function zzpMonitor() {
   const t = today();
-  const rows = await all<any>("SELECT * FROM zzp_invoices ORDER BY COALESCE(accepted_at, approved_at) DESC NULLS LAST");
+  const rows = await all<any>("SELECT * FROM zzp_invoices WHERE bundle_id IS NULL ORDER BY COALESCE(accepted_at, approved_at) DESC NULLS LAST");
   const enriched = rows.map((r) => ({
     ...r,
     overdueDays: !r.paid_at && r.due_date && r.due_date < t ? daysBetween(r.due_date, t) : 0,
