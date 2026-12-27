@@ -1,0 +1,67 @@
+# Demo server behind an existing Traefik (instead of the Caddy of docker-compose.yml,
+# which needs ports 80 and 443 for itself). Fictitious data, one shared password.
+# No host port is published. Settings: .env (see .env.example) plus the three TRAEFIK_ values.
+#
+#   docker compose -p caredin-finance-demo -f docker-compose.traefik.yml up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: erp
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp -d erp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+    networks: [internal]
+  app:
+    build: ..
+    image: caredin-finance-hub:demo
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://erp:${POSTGRES_PASSWORD}@db:5432/erp
+      # This server is the demo: no personal accounts, one shared password, fictitious data.
+      APP_MODE: demo
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    networks: [internal, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:?set TRAEFIK_NETWORK in .env}
+      - traefik.http.routers.caredin-finance-demo.rule=Host(`${DOMAIN:?set DOMAIN in .env}`)
+      - traefik.http.routers.caredin-finance-demo.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.caredin-finance-demo.tls=true
+      - traefik.http.routers.caredin-finance-demo.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER in .env}
+      - traefik.http.services.caredin-finance-demo.loadbalancer.server.port=3100
+      - traefik.http.routers.caredin-finance-demo.middlewares=caredin-finance-demo-headers,caredin-finance-demo-ratelimit
+      - traefik.http.middlewares.caredin-finance-demo-headers.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
+      - traefik.http.middlewares.caredin-finance-demo-ratelimit.ratelimit.average=40
+      - traefik.http.middlewares.caredin-finance-demo-ratelimit.ratelimit.burst=120
+      - traefik.http.middlewares.caredin-finance-demo-ratelimit.ratelimit.period=1s
+volumes:
+  db:
+    name: caredin-finance-demo-db
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 10.248.121.0/28
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK}

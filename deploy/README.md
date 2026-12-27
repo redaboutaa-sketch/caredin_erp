@@ -64,3 +64,19 @@ La première compilation prend quelques minutes. La démo est ensuite sur `https
 - Le POC est une démonstration : il n'a ni comptes utilisateurs ni chiffrement de la base. **N'y mettez aucune vraie donnée** (factures, IBAN, relevés bancaires) tant que l'étape « MVP production » de la feuille de route n'est pas faite.
 - Changez le mot de passe dans `.env`, puis relancez `sudo docker compose up -d`.
 - Le sélecteur de rôle reste visible : chacun peut agir comme n'importe quel utilisateur fictif, c'est voulu pour la démo.
+
+## Support trial
+
+[`support-chatwoot/`](support-chatwoot/README.md) installs the Chatwoot trial on a VPS. Written, not yet started on a server.
+
+## Démo derrière un Traefik existant
+
+Si le serveur a déjà Traefik sur les ports 80 et 443, utilisez `docker-compose.traefik.yml` à la place de `docker-compose.yml` (pas de Caddy, aucun port publié). Renseignez aussi dans `.env` : `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`, avec les valeurs de la configuration de Traefik. `DOMAIN` doit être un vrai nom d'hôte, pas `:80`.
+
+Le réseau `internal` utilise la plage fixe `10.248.121.0/28`. Vérifiez qu'elle est libre sur votre serveur, sinon changez-la dans `docker-compose.traefik.yml`.
+
+```bash
+sudo docker compose -p caredin-finance-demo -f docker-compose.traefik.yml up -d --build
+```
+
+Installé et vérifié sur un serveur le 27 décembre 2026 : santé, accès protégé (401), redirection HTTPS, certificat, base non exposée et limite de requêtes. L'émission d'un nouveau certificat n'a pas été testée : celui d'une démo précédente a été repris.

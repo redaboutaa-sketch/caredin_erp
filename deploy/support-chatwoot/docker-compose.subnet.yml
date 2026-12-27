@@ -1,0 +1,10 @@
+# Only for a server where Docker has no default address range left ("all predefined
+# address pools have been fully subnetted"). Set INTERNAL_SUBNET in .env to a free
+# private range, then add this file to every command:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.subnet.yml up -d
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:?set INTERNAL_SUBNET in .env}
