@@ -68,3 +68,13 @@ La première compilation prend quelques minutes. La démo est ensuite sur `https
 ## Support trial
 
 [`support-chatwoot/`](support-chatwoot/README.md) installs the Chatwoot trial on a VPS. Written, not yet started on a server.
+
+## Démo derrière un Traefik existant
+
+Si le serveur a déjà Traefik sur les ports 80 et 443, utilisez `docker-compose.traefik.yml` à la place de `docker-compose.yml` (pas de Caddy, aucun port publié). Ajoutez dans `.env` : `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`.
+
+```bash
+sudo docker compose -p caredin-finance-demo -f docker-compose.traefik.yml up -d --build
+```
+
+Écrit et vérifié en syntaxe seulement ; pas encore confirmé sur un serveur.
