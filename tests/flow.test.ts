@@ -97,6 +97,12 @@ describe("end-to-end demo flow", () => {
 
 
 describe("database layer", () => {
+  it("closes every table to the hosted web API with row-level security", async () => {
+    const { all } = await import("@/lib/db");
+    const open = await all("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity");
+    expect(open).toEqual([]);
+    expect(await all("SELECT policyname FROM pg_policies WHERE schemaname = 'public'")).toEqual([]);
+  });
   it("numbers placeholders and leaves quoted question marks alone", async () => {
     const { toNumbered } = await import("@/lib/db");
     expect(toNumbered("SELECT * FROM t WHERE a = ? AND b = '?' AND c = ?")).toBe("SELECT * FROM t WHERE a = $1 AND b = '?' AND c = $2");

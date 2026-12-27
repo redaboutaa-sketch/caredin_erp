@@ -34,6 +34,11 @@ export function environmentProblems(env: Env = process.env): string[] {
   if (mode === "production") {
     for (const k of DEMO_ONLY) if (env[k]) problems.push(`${k} is a demo setting and must not be set in production`);
     for (const k of PRODUCTION_REQUIRED) if (!env[k]) problems.push(`${k} must be set in production`);
+    const db = env.DATABASE_URL;
+    // A missing DATABASE_URL is refused by the database layer itself on a production build.
+    if (db && !isTestAddress(db.replace(/^postgres(ql)?:/, "http:")) && !env.DATABASE_CA_CERT && !/[?&]sslmode=(require|verify-ca|verify-full)\b/.test(db)) {
+      problems.push("The database connection must be encrypted in production: set DATABASE_CA_CERT, or sslmode=require in DATABASE_URL");
+    }
     if (env.APP_URL && !/^https:\/\//.test(env.APP_URL) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.APP_URL)) {
       problems.push("APP_URL must be an https address in production");
     }

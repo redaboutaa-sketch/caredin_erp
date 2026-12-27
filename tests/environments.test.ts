@@ -3,7 +3,7 @@ import { appMode, environmentProblems, pdfReadingEnabled } from "@/lib/env";
 
 process.env.ERP_DB_PATH = ":memory:";
 
-const PROD = { NODE_ENV: "production", SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k", APP_URL: "https://finance.example.nl" };
+const PROD = { NODE_ENV: "production", DATABASE_URL: "postgres://u:p@db.example.eu:5432/postgres?sslmode=require", SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k", APP_URL: "https://finance.example.nl" };
 
 describe("demo or production", () => {
   it("is production on a production build unless the demo is asked for", () => {
@@ -20,6 +20,9 @@ describe("demo or production", () => {
       expect(environmentProblems({ ...PROD, [k]: "1" }).join()).toContain(k);
     }
     expect(environmentProblems({ NODE_ENV: "production" })).toHaveLength(3);
+    expect(environmentProblems({ ...PROD, DATABASE_URL: "postgres://u:p@db.example.eu:5432/postgres" }).join()).toMatch(/encrypted/);
+    expect(environmentProblems({ ...PROD, DATABASE_URL: "postgres://u:p@db.example.eu:5432/postgres", DATABASE_CA_CERT: "/run/ca.pem" })).toEqual([]);
+    expect(environmentProblems({ ...PROD, DATABASE_URL: "postgres://u:p@db:5432/erp" })).toEqual([]);
     expect(environmentProblems({ ...PROD, APP_URL: "http://finance.example.nl" }).join()).toMatch(/https/);
   });
   it("asks nothing of a demo", () => {

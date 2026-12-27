@@ -32,6 +32,14 @@ export async function migrate(): Promise<string[]> {
       await run("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)", file, nowIso());
       applied.push(file);
     }
+    // Hosted PostgreSQL (Supabase) publishes the public schema through a web API.
+    // Row-level security without any policy closes every table to that API; the
+    // application itself connects as the owner and is not affected.
+    await exec(`DO $$ DECLARE t record; BEGIN
+      FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.relname);
+      END LOOP; END $$`);
     return applied;
   });
 }

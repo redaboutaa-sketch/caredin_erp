@@ -53,7 +53,7 @@ describe("configuration", () => {
     expect(environmentProblems({ APP_MODE: "demo", CAREDIN_API_URL: "http://fake-platform:4010", CAREDIN_API_KEY: "k" })).toEqual([]);
   });
   it("needs a key, and https in production", () => {
-    const prod = { APP_MODE: "production", SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k", APP_URL: "https://finance.example.nl" };
+    const prod = { APP_MODE: "production", DATABASE_URL: "postgres://u:p@db:5432/erp", SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "k", APP_URL: "https://finance.example.nl" };
     expect(environmentProblems({ ...prod, CAREDIN_API_URL: "https://caredin.nl" }).join()).toMatch(/CAREDIN_API_KEY/);
     expect(environmentProblems({ ...prod, CAREDIN_API_URL: "http://caredin.nl", CAREDIN_API_KEY: "k" }).join()).toMatch(/https/);
     expect(environmentProblems({ ...prod, CAREDIN_API_URL: "https://caredin.nl", CAREDIN_API_KEY: "k" })).toEqual([]);

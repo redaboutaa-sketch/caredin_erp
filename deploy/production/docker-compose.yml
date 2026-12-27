@@ -1,0 +1,55 @@
+# Production: the Finance Hub alone, behind the Traefik that already runs on the
+# server. The database is the managed PostgreSQL (EU region) given by
+# DATABASE_URL; nothing is stored in this container.
+#
+# Everything that differs per server is in .env (see .env.example). No secret
+# belongs in this file.
+services:
+  app:
+    build: ../..
+    image: caredin-finance-hub:${RELEASE:-local}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_MODE: production
+      DATABASE_CA_CERT: /run/db-ca.crt
+    volumes:
+      # Certificate authority of the database provider, to check who we are talking to.
+      - ./db-ca.crt:/run/db-ca.crt:ro
+    # The container needs to write nowhere but its scratch space.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:?set TRAEFIK_NETWORK in .env}
+      - traefik.http.routers.financehub.rule=Host(`${DOMAIN:?set DOMAIN in .env}`)
+      - traefik.http.routers.financehub.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.financehub.tls=true
+      - traefik.http.routers.financehub.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER in .env}
+      - traefik.http.services.financehub.loadbalancer.server.port=3100
+      - traefik.http.services.financehub.loadbalancer.healthcheck.path=/api/health
+      - traefik.http.services.financehub.loadbalancer.healthcheck.interval=30s
+networks:
+  proxy:
+    external: true
+    name: ${TRAEFIK_NETWORK}

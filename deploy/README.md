@@ -1,5 +1,7 @@
 # Déployer la démo sur un VPS
 
+> Ce dossier décrit la **démo** (données fictives). La production se trouve dans `deploy/production/` et sa procédure dans [docs/10-production-runbook.md](../docs/10-production-runbook.md).
+
 Le POC tourne dans trois conteneurs Docker :
 - **l'application** ;
 - **PostgreSQL 16**, avec ses données dans un volume persistant (la base n'est pas exposée hors du serveur) ;

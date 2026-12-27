@@ -49,4 +49,5 @@ export function middleware(req: NextRequest) {
   return authMode() === "supabase" ? personalLogin(req) : demoLogin(req);
 }
 
-export const config = { matcher: "/((?!_next/static|favicon.ico).*)" };
+// The health check stays open: the proxy and the monitoring call it without a session.
+export const config = { matcher: "/((?!_next/static|favicon.ico|api/health).*)" };

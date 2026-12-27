@@ -83,6 +83,10 @@ What each role may do is one table, `lib/domain/permissions.ts`, checked in the 
 
 For the Supabase e-mail templates (invitation, password reset), point the link to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (or `type=recovery`).
 
+## Production
+
+The production files are in `deploy/production/` (the app behind Traefik, a managed PostgreSQL in the EU, encrypted backups). The step-by-step procedure, with the points where a person must give the go-ahead, is [docs/10-production-runbook.md](docs/10-production-runbook.md). Nothing has been deployed.
+
 ## Deploy a password-protected demo on a VPS
 
 Docker Compose with Caddy (automatic HTTPS) and a demo login: see [deploy/README.md](deploy/README.md) (French).

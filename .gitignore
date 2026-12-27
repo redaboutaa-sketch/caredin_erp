@@ -8,3 +8,7 @@ data/
 .env.local
 next-env.d.ts
 *.tsbuildinfo
+
+# Production settings and certificates never go into the repository.
+deploy/production/.env
+deploy/production/*.crt

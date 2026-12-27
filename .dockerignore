@@ -3,6 +3,12 @@ node_modules
 data
 *.db*
 .env*
+**/.env*
+**/*.crt
+**/*.pem
 .git
 tests
 scripts
+deploy
+docs
+fake-platform

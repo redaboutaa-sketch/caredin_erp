@@ -25,12 +25,26 @@ interface Driver {
 const INT8 = 20;
 const NUMERIC = 1700;
 
+/**
+ * With DATABASE_CA_CERT (path to a PEM file) the connection is encrypted and the
+ * server's certificate is checked against that authority. Without it, the
+ * sslmode in the address decides.
+ */
+export function poolOptions(url: string, env: Record<string, string | undefined> = process.env): { connectionString: string; ssl?: { ca: string; rejectUnauthorized: true } } {
+  const caFile = env.DATABASE_CA_CERT;
+  if (!caFile) return { connectionString: url };
+  // An sslmode in the address would win over the certificate given here: take it out.
+  const u = new URL(url);
+  u.searchParams.delete("sslmode");
+  return { connectionString: u.toString(), ssl: { ca: fs.readFileSync(caFile, "utf8"), rejectUnauthorized: true } };
+}
+
 async function pgDriver(url: string): Promise<Driver> {
   const { Pool, types } = (await import("pg")).default;
   // COUNT and SUM come back as bigint/numeric; every amount here fits a JS number (cents).
   types.setTypeParser(INT8, Number);
   types.setTypeParser(NUMERIC, Number);
-  const pool = new Pool({ connectionString: url, max: Number(process.env.DATABASE_POOL_MAX ?? 5) });
+  const pool = new Pool({ ...poolOptions(url), max: Number(process.env.DATABASE_POOL_MAX ?? 5) });
   const wrap = (c: { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> }): Conn => ({
     query: (sql, params) => c.query(sql, params),
     exec: async (sql) => { await c.query(sql); },
