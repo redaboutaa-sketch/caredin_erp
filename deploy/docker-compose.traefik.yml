@@ -49,11 +49,19 @@ services:
       - traefik.http.routers.caredin-finance-demo.tls=true
       - traefik.http.routers.caredin-finance-demo.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER in .env}
       - traefik.http.services.caredin-finance-demo.loadbalancer.server.port=3100
+      - traefik.http.routers.caredin-finance-demo.middlewares=caredin-finance-demo-headers,caredin-finance-demo-ratelimit
+      - traefik.http.middlewares.caredin-finance-demo-headers.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow
+      - traefik.http.middlewares.caredin-finance-demo-ratelimit.ratelimit.average=40
+      - traefik.http.middlewares.caredin-finance-demo-ratelimit.ratelimit.burst=120
+      - traefik.http.middlewares.caredin-finance-demo-ratelimit.ratelimit.period=1s
 volumes:
   db:
     name: caredin-finance-demo-db
 networks:
   internal:
+    ipam:
+      config:
+        - subnet: 10.248.121.0/28
   proxy:
     external: true
     name: ${TRAEFIK_NETWORK}
