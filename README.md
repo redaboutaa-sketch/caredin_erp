@@ -39,12 +39,22 @@ npm run reset
 
 Reading PDF invoices with Claude is optional. Copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. Without it, upload UBL e-invoices (see `samples/`) or key invoices in by hand.
 
+## Demo and production
+
+`APP_MODE` says which installation this is; everything else follows from it.
+
+| | `demo` (default outside production) | `production` (default on a production build) |
+|---|---|---|
+| Sign-in | Role switcher on fictitious users, one shared password on the server | Personal login through Supabase Auth |
+| Data on first start | Fictitious demo data | Chart of accounts, cost centers, the company and one owner (from `INITIAL_OWNER_*` and `COMPANY_*`); nothing else |
+| Reset button, bank simulation, sample files, monthly-invoice demo | Available | Absent (the pages answer 404) |
+| Reading PDF invoices with Claude | With an API key | Off unless `PDF_AI_ENABLED=1` |
+
+Each installation has its own database, and each database is marked as demo or production on its first start. A production installation refuses to start on a demo database, on an unmarked database that already holds data, or with a demo setting present (`DEMO_USER`, `DEMO_PASSWORD`, `DEMO_RESET`, `ERP_TODAY`). A demo installation refuses a production database, and the reset checks the mark again before it empties anything.
+
 ## Sign-in and roles
 
-Two modes, chosen with `AUTH_MODE`:
-
-- `demo` (default outside production): no accounts. A role switcher lets you act as one of the fictitious users, behind one shared password on the demo server.
-- `supabase` (default in production): personal login. Each person signs in with their own e-mail address and password through Supabase Auth; the session is kept in HTTP-only cookies and checked on the server. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `APP_URL`.
+In production each person signs in with their own e-mail address and password through Supabase Auth; the session is kept in HTTP-only cookies and checked on the server. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `APP_URL`.
 
 Access needs two things: a sign-in account at Supabase (invite people from the Supabase dashboard, and switch public sign-up off), and a line in **Users and roles** with the same e-mail address, added by the owner. The first sign-in links the two. A deactivated user can no longer sign in or act; their history stays.
 

@@ -177,6 +177,7 @@ export function nowIso(): string {
 }
 
 export function today(): string {
+  // A fixed "today" exists for demos only; production refuses to start when it is set (lib/env.ts).
   return process.env.ERP_TODAY ?? new Date().toISOString().slice(0, 10);
 }
 

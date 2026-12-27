@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { can, PERMISSIONS, ROLES, type Permission } from "@/lib/domain/permissions";
 
 process.env.ERP_DB_PATH = ":memory:";
@@ -20,22 +20,6 @@ describe("permission table", () => {
       expect(PERMISSIONS[p].length).toBeGreaterThan(0);
       expect(can("SOMEONE_ELSE", p)).toBe(false);
     }
-  });
-});
-
-describe("login mode", () => {
-  const saved = { ...process.env };
-  afterEach(() => { process.env = { ...saved }; });
-  it("uses personal login in production unless the demo is asked for", async () => {
-    const { authMode } = await import("@/lib/auth/mode");
-    const env = process.env as Record<string, string | undefined>;
-    delete env.AUTH_MODE;
-    env.NODE_ENV = "production";
-    expect(authMode()).toBe("supabase");
-    env.AUTH_MODE = "demo";
-    expect(authMode()).toBe("demo");
-    env.AUTH_MODE = "off";
-    expect(() => authMode()).toThrow();
   });
 });
 

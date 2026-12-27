@@ -1,4 +1,5 @@
 import { transactions, openItemsForManualMatch } from "@/lib/services/bank";
+import { isDemo } from "@/lib/env";
 import { uploadStatement, simulateStatement, confirmMatch, matchByHand, ignoreTx } from "@/app/actions";
 import { all } from "@/lib/db";
 import { formatEur } from "@/lib/domain/money";
@@ -27,11 +28,11 @@ export default async function Bank({ searchParams }: { searchParams: Promise<Rec
             <button className="btn primary" type="submit">Import and match</button>
           </div>
         </form>
-        <form action={simulateStatement} className="card">
+        {isDemo() && <form action={simulateStatement} className="card">
           <h3 style={{ marginTop: 0 }}>Demo: simulate the bank</h3>
           <p className="muted">Creates the statement the bank would send after the open payment runs and card charges, plus two customer payments.</p>
           <button className="btn" type="submit">Generate and import today’s statement</button>
-        </form>
+        </form>}
       </div>
 
       <h2>To review ({review.length})</h2>

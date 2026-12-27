@@ -7,6 +7,7 @@ import { z } from "zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { toCents } from "../domain/money";
 import type { ParsedInvoice } from "../domain/ubl";
+import { pdfReadingEnabled } from "../env";
 
 const InvoiceSchema = z.object({
   supplier_name: z.string(),
@@ -34,6 +35,9 @@ const InvoiceSchema = z.object({
 export class ExtractionUnavailable extends Error {}
 
 export async function extractInvoiceFromPdf(pdf: Buffer): Promise<{ invoice: ParsedInvoice; confidence: number }> {
+  if (!pdfReadingEnabled()) {
+    throw new ExtractionUnavailable("Reading PDF invoices is switched off on this installation. Enter the invoice by hand or upload a UBL file.");
+  }
   const client = new Anthropic();
   let response;
   try {

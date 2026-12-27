@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { currentUser } from "@/lib/session";
 import { authMode } from "@/lib/auth/mode";
+import { isDemo } from "@/lib/env";
 import { requireCan } from "@/lib/services/access";
 import { createUser, setUserRole, setUserActive, setCostCenterOwner } from "@/lib/services/users";
 import { today } from "@/lib/db";
@@ -154,6 +155,7 @@ export async function uploadStatement(form: FormData) {
 export async function simulateStatement() {
   const me = await currentUser();
   await attempt("/bank", async () => {
+    if (!isDemo()) throw new Error("Only the demo can simulate a bank statement");
     const r = await simulateBankStatement(me.id);
     return `Demo statement imported: ${r.imported} transactions, ${r.matched} matched and booked automatically. Lines still to review: ${r.suggested + r.unmatched}.`;
   });
@@ -247,7 +249,7 @@ export async function newVendor(form: FormData) {
 }
 
 export async function resetDemoData() {
-  if (authMode() !== "demo" || process.env.DEMO_RESET !== "1") redirect("/");
+  if (!isDemo() || process.env.DEMO_RESET !== "1") redirect("/");
   const { resetDemo } = await import("@/lib/bootstrap");
   await resetDemo();
   (await cookies()).set("erp_user", "u_clerk", { path: "/", sameSite: "lax" });

@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isDemo } from "@/lib/env";
 import Link from "next/link";
 import { today } from "@/lib/db";
 import { formatEur } from "@/lib/domain/money";
@@ -9,6 +11,7 @@ import { Eur, Head, Status } from "@/components/ui";
 const fmtH = (h: number) => `${h.toLocaleString("nl-NL")} h`;
 
 export default async function MonthlyInvoice({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  if (!isDemo()) notFound();
   const sp = await searchParams;
   const variant: Variant = sp.variant === "discrepancy" ? "discrepancy" : "clean";
   const t = today();

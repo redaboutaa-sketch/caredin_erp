@@ -1,3 +1,4 @@
+import { isDemo, pdfReadingEnabled } from "@/lib/env";
 import Link from "next/link";
 import { listInvoices } from "@/lib/services/ap";
 import { uploadInvoice, manualInvoice } from "@/app/actions";
@@ -22,7 +23,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Re
       <div className="grid g2" style={{ marginBottom: 18 }}>
         <form action={uploadInvoice} className="card">
           <h3 style={{ marginTop: 0 }}>Upload an invoice</h3>
-          <p className="muted">UBL 2.1 / Peppol BIS 3 (.xml) is read exactly. A PDF is read by Claude when an API key is configured. Sample files are in <code>samples/</code> or <Link href="/samples">here</Link>.</p>
+          <p className="muted">UBL 2.1 / Peppol BIS 3 (.xml) is read exactly. {pdfReadingEnabled() ? "A PDF is read by Claude; check the result before approving." : "PDF reading is switched off: key the invoice in by hand."}{isDemo() && <> Sample files are <Link href="/samples">here</Link>.</>}</p>
           <div className="row">
             <input id="file" name="file" type="file" accept=".xml,.pdf,application/pdf,text/xml" aria-label="Invoice file" required />
             <button className="btn primary" type="submit">Read and check</button>

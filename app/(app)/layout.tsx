@@ -1,7 +1,7 @@
 import { ensureSeeded } from "@/lib/bootstrap";
 import { currentUser } from "@/lib/session";
 import { users } from "@/lib/services/masterdata";
-import { authMode } from "@/lib/auth/mode";
+import { isDemo } from "@/lib/env";
 import { can, roleLabel } from "@/lib/domain/permissions";
 import { approvalQueue } from "@/lib/services/ap";
 import { get, setting } from "@/lib/db";
@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await ensureSeeded();
   const me = await currentUser();
+  const demo = isDemo();
   const n = async (sql: string) => (await get<{ n: number }>(sql))?.n ?? 0;
   const groups = [
     { title: "Overview", items: [{ href: "/", label: "Dashboard" }] },
@@ -33,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         { href: "/receivables", label: "Receivables", count: await n("SELECT COUNT(*) AS n FROM ar_invoices WHERE paid_at IS NULL AND final_notice_at IS NOT NULL"), tone: "crit" as const },
         { href: "/receivables/professionals", label: "Professionals' invoices" },
-        { href: "/monthly-invoice", label: "Monthly invoice (UBL)" },
+        ...(demo ? [{ href: "/monthly-invoice", label: "Monthly invoice (UBL)" }] : []),
       ],
     },
     {
@@ -46,7 +47,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
   ];
-  const demo = authMode() === "demo";
   return (
     <div className="shell">
       <aside className="side">
@@ -71,7 +71,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           )}
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main">
+        {demo && <div className="flash" role="note" style={{ background: "var(--warn-bg)", color: "var(--warn)" }}><strong>Demo.</strong> Every name, invoice and amount here is fictitious. Do not enter real data.</div>}
+        {children}
+      </main>
     </div>
   );
 }

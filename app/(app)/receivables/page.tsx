@@ -1,3 +1,4 @@
+import { isDemo } from "@/lib/env";
 import Link from "next/link";
 import { receivables } from "@/lib/services/ar";
 import { importAr, dunning } from "@/app/actions";
@@ -19,7 +20,7 @@ export default async function Receivables({ searchParams }: { searchParams: Prom
       <div className="grid g2" style={{ marginBottom: 18 }}>
         <form action={importAr} className="card">
           <h3 style={{ marginTop: 0 }}>Import platform export</h3>
-          <p className="muted">CSV with the ServiceFactuur fields (format in <code>docs/03-interface-caredin.md</code>; sample <Link href="/samples">service-facturen.csv</Link>).</p>
+          <p className="muted">CSV with the ServiceFactuur fields (format in <code>docs/03-interface-caredin.md</code>{isDemo() && <>; sample <Link href="/samples">service-facturen.csv</Link></>}).</p>
           <input type="hidden" name="kind" value="service" />
           <div className="row"><input id="ar-file" name="file" type="file" accept=".csv,text/csv" aria-label="CSV file" required /><button className="btn primary" type="submit">Import</button></div>
         </form>

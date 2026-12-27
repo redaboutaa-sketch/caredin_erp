@@ -1,14 +1,13 @@
 // How people are identified.
-// - "supabase": personal login (e-mail and password) through Supabase Auth.
-// - "demo": no accounts; a role switcher on fictitious users, behind one shared password.
-// Production uses personal login unless AUTH_MODE=demo is set on purpose (demo server).
+// - "supabase": personal login (e-mail and password) through Supabase Auth. Always in production.
+// - "demo": no accounts; a role switcher on fictitious users, behind one shared password. Only on a demo installation.
+
+import { appMode } from "../env";
 
 export type AuthMode = "supabase" | "demo";
 
 export function authMode(): AuthMode {
-  const mode = process.env.AUTH_MODE ?? (process.env.NODE_ENV === "production" ? "supabase" : "demo");
-  if (mode !== "supabase" && mode !== "demo") throw new Error(`AUTH_MODE must be "supabase" or "demo", not "${mode}"`);
-  return mode;
+  return appMode() === "demo" ? "demo" : "supabase";
 }
 
 export function supabaseConfig(): { url: string; anonKey: string } {

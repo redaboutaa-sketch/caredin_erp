@@ -24,7 +24,7 @@ services:
     environment:
       DATABASE_URL: postgres://erp:${POSTGRES_PASSWORD}@db:5432/erp
       # This server is the demo: no personal accounts, one shared password, fictitious data.
-      AUTH_MODE: demo
+      APP_MODE: demo
   caddy:
     image: caddy:2.10
     restart: unless-stopped

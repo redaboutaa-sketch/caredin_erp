@@ -11,6 +11,7 @@ import { createPaymentRun } from "./services/payments";
 import { importCamt } from "./services/bank";
 import { importServiceInvoices, importZzpInvoices } from "./services/ar";
 import { changeVendorIban } from "./services/masterdata";
+import { COST_CENTERS, insertChartOfAccounts } from "./reference";
 import { buildCamt053, type CamtEntryInput } from "./demo/builders";
 import type { ParsedInvoice } from "./domain/ubl";
 
@@ -25,21 +26,7 @@ const USERS = [
   ["u_owner", "Directie (owner)", "directie@caredin.example", "OWNER", null],
 ] as const;
 
-const GL = [
-  ["1100", "Bank ING", "ASSET"], ["1300", "Debiteuren", "ASSET"], ["1510", "Te vorderen btw (voorbelasting)", "ASSET"],
-  ["1600", "Crediteuren", "LIABILITY"], ["1710", "Af te dragen btw", "LIABILITY"], ["1720", "Btw verlegd (verschuldigd)", "LIABILITY"],
-  ["4000", "Hosting en infrastructuur", "EXPENSE"], ["4010", "Software-abonnementen", "EXPENSE"], ["4020", "AI- en API-diensten", "EXPENSE"],
-  ["4100", "Marketing", "EXPENSE"], ["4200", "Inhuur ontwikkeling", "EXPENSE"], ["4300", "Juridisch en advies", "EXPENSE"],
-  ["4400", "Bankkosten", "EXPENSE"], ["4500", "Telefonie en internet", "EXPENSE"], ["4600", "Huisvesting", "EXPENSE"],
-  ["4700", "Kantoorkosten", "EXPENSE"], ["8000", "Omzet platformfee", "REVENUE"], ["8010", "Omzet credits (app stores)", "REVENUE"],
-] as const;
-
-const COST_CENTERS = [
-  ["PLAT", "Platform & IT", "u_plat", 12_000_000],
-  ["SALES", "Sales & Marketing", "u_sales", 6_000_000],
-  ["OPS", "Operations & Support", "u_ops", 2_500_000],
-  ["GA", "General & Administration", "u_ops", 4_000_000],
-] as const;
+const COST_CENTER_OWNERS: Record<string, string> = { PLAT: "u_plat", SALES: "u_sales", OPS: "u_ops", GA: "u_ops" };
 
 interface VendorSeed {
   id: string; name: string; country: string; kvk?: string; vat?: string; iban?: string; bic?: string; gl: string; cc: string;
@@ -92,10 +79,11 @@ export async function seed(): Promise<void> {
   const T = today();
   const ins = (sql: string, ...p: (string | number | null)[]) => run(sql, ...p);
 
-  await ins("INSERT INTO settings (key, value) VALUES ('company_name', 'CaredIn B.V. (demo)'), ('company_iban', ?), ('company_bic', 'INGBNL2A')", COMPANY_IBAN);
+  // The mark that makes this a demo database: a production installation refuses to start on it.
+  await ins("INSERT INTO settings (key, value) VALUES ('environment', 'demo'), ('company_name', 'CaredIn B.V. (demo)'), ('company_iban', ?), ('company_bic', 'INGBNL2A')", COMPANY_IBAN);
   for (const u of USERS) await ins("INSERT INTO users (id, name, email, role, cost_center) VALUES (?, ?, ?, ?, ?)", ...u);
-  for (const g of GL) await ins("INSERT INTO gl_accounts (code, name, type) VALUES (?, ?, ?)", ...g);
-  for (const c of COST_CENTERS) await ins("INSERT INTO cost_centers (code, name, owner_id, annual_budget_cents) VALUES (?, ?, ?, ?)", ...c);
+  await insertChartOfAccounts();
+  for (const [code, label, budget] of COST_CENTERS) await ins("INSERT INTO cost_centers (code, name, owner_id, annual_budget_cents) VALUES (?, ?, ?, ?)", code, label, COST_CENTER_OWNERS[code], budget);
   for (const v of VENDORS) {
     await ins(`INSERT INTO vendors (id, name, country, kvk, vat_number, iban, bic, email, default_gl, default_cost_center, payment_method, payment_terms_days, po_required, match_keywords, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

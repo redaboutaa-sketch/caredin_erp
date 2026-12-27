@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { isDemo } from "@/lib/env";
 import fs from "node:fs";
 import path from "node:path";
 import { Head } from "@/components/ui";
@@ -11,6 +13,7 @@ const DESCRIPTIONS: Record<string, string> = {
 };
 
 export default async function Samples() {
+  if (!isDemo()) notFound();
   const dir = path.join(process.cwd(), "samples");
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.startsWith(".")) : [];
   return (
