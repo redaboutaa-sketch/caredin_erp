@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **For** | The owner of the CaredIn app, who runs each prompt with Claude Code in the app's own repository, reviews the pull request and deploys |
-| **Version** | 2.0, 27 December 2026. Replaces the five prompts of December |
-| **Based on** | A read-only copy of the app at commit `0d906d55` (26 December 2026). The app keeps changing: every file named here must be checked again by whoever runs the prompt |
+| **Version** | 2.1, 28 December 2026. Updates version 2.0 after phase A was run |
+| **Based on** | A read-only copy of the app at commit `6f8e62e2` (28 December 2026) for the prompts still to run; prompts 1 to 5 were written against `0d906d55` (26 December 2026) and are kept as a record. The app keeps changing: every file named here must be checked again by whoever runs the prompt |
 
 ## How to use this document
 
@@ -13,6 +13,19 @@
 - Every prompt makes Claude **stop and ask** before touching a real database, a legal or customer-facing text, a secret or a scheduled job.
 - The consultant who wrote these prompts has no access to the app's repository and changes nothing in it.
 - The Finance Hub side already exists and is tested against a stand-in server written from the same contract (`fake-platform/` in the public `caredin_erp` repository). Prompts 9 and 10 describe that contract in full.
+
+## What changed in version 2.1
+
+Phase A (prompts 1 to 7) was run on 28 December 2026 and re-checked in the code (`docs/09-reaudit.md`).
+
+| Change | Where |
+|---|---|
+| Prompts 1 to 5 are **done**. Their text is kept as a record, with what the run showed. Do not run them again | Prompts 1 to 5 |
+| **New prompt 17**, to run before prompt 9: an issued invoice must be a fixed document | Prompt 17 |
+| **New prompt 18**, optional: a screen for the institution's invoice references | Prompt 18 |
+| Prompt 9 waits for prompt 17, and accepts the fields a store does not give | Prompt 9 |
+| Prompt 6: the note for the tax adviser also covers the small-business scheme | Prompt 6 |
+| Prompt 7: an hours dispute cannot hit an issued invoice; the design covers errors found after issue | Prompt 7 |
 
 ## What changed since the December version
 
@@ -36,30 +49,37 @@ Both bear on the independence of professionals (Wet DBA). No prompt here builds 
 
 ## Order
 
-| # | Prompt | Depends on | Size |
-|---|---|---|---|
-| 1 | Paid status of a bundled invoice reaches its declarations | None | Small |
-| 2 | Invoice number, due date and invoice date only at the professional's agreement | None | Small |
-| 3 | No change to the lines of a declaration once it is on a bundled invoice | None | Small |
-| 4 | Service invoices: one numbering, stored VAT, and the fields an integration needs | None | Medium |
-| 5 | Institution references and billing address on professionals' invoices | 2 | Small |
-| 6 | VAT line on the invoice of a professional who is not exempt | 2 | Small, needs a tax check |
-| 7 | Credit notes: design first | 1, 2, 4 | Design, then medium |
-| 8 | Integration keys with scopes | None | Small |
-| 9 | Finance read API | 1, 2, 4, 8 | Medium |
-| 10 | Payment write-back for CaredIn's own fee invoices | 9 | Small |
-| 11 | Event outbox and signed delivery | 8 | Medium |
-| 12 | Support context API (read-only) | 8 | Medium |
-| 13 | Support actions API | 12 | Medium |
-| 14 | Chat linked to the account and the case, with a signed context | 8 | Small |
-| 15 | Small clean-ups found during the re-audit | None | Small |
-| 16 | Nightly aggregates for reporting | 8, 11 | Small, later |
+| # | Prompt | Depends on | Size | Status |
+|---|---|---|---|---|
+| 1 | Paid status of a bundled invoice reaches its declarations | None | Small | Done: PR #265, merged |
+| 2 | Invoice number, due date and invoice date only at the professional's agreement | None | Small | Done: PR #266, merged |
+| 3 | No change to the lines of a declaration once it is on a bundled invoice | None | Small | Done: PR #267, merged |
+| 4 | Service invoices: one numbering, stored VAT, and the fields an integration needs | None | Medium | Done: PR #268, merged, migration applied |
+| 5 | Institution references and billing address on professionals' invoices | 2 | Small | Done: PR #271, merged, migration applied |
+| 6 | VAT line on the invoice of a professional who is not exempt | 2 | Small, needs a tax check | Step 1 done: note sent to the tax adviser. Step 2 waits for the answer |
+| 7 | Credit notes: design first | 1, 2, 4 | Design, then medium | Design delivered (PR #270, `docs/ontwerp-creditnotas.md`). Building waits for the owner's answers |
+| 8 | Integration keys with scopes | None | Small | To run |
+| 9 | Finance read API | 1, 2, 4, 8, 17 | Medium | To run |
+| 10 | Payment write-back for CaredIn's own fee invoices | 9 | Small | To run |
+| 11 | Event outbox and signed delivery | 8 | Medium | To run |
+| 12 | Support context API (read-only) | 8 | Medium | To run |
+| 13 | Support actions API | 12 | Medium | To run |
+| 14 | Chat linked to the account and the case, with a signed context | 8 | Small | To run |
+| 15 | Small clean-ups found during the re-audit | None | Small | To run |
+| 16 | Nightly aggregates for reporting | 8, 11 | Small, later | To run |
+| 17 | An issued invoice is a fixed document, and numbering is proven on PostgreSQL | 2, 5 | Medium | To run |
+| 18 | Where an institution enters its invoice references | 5 | Small, owner's decision | To run |
 
-Suggested sequence: 1, 2, 3, 4 (invoicing is correct), then 8, 9, 10 (finance), then 11 (events), then 12, 13, 14 (support). Prompts 5, 6, 7 and 15 fit in anywhere. Prompt 16 waits for a decision on reporting.
+Sequence from here: 8 (keys) and 17 (fixed invoice) in either order, then 9 and 10 (finance), then 11 (events), then 12, 13, 14 (support). Prompts 15 and 18 fit in anywhere. Prompt 6 step 2 and the build of prompt 7 wait for answers. Prompt 16 waits for a decision on reporting.
 
 ---
 
 ## Prompt 1: Paid status of a bundled invoice reaches its declarations
+
+**Status.** Done: PR #265, merged. Kept as a record: do not run again.
+
+**What the run showed.**
+- No route undoes "paid" on a bundled invoice, so point 2 had nothing to attach to. The only undo is for fee invoices.
 
 **Why.** Audit item A4. The bundled invoice is now the normal path, so the financial screens and the UBD export, which count paid declarations, are wrong for most invoices.
 
@@ -116,6 +136,13 @@ Out of scope: any change to who may declare an invoice paid; any payment process
 ```
 
 ## Prompt 2: Invoice number, due date and invoice date only at the professional's agreement
+
+**Status.** Done: PR #266, merged. Kept as a record: do not run again.
+
+**What the run showed.**
+- The agreement routes already gave the number, but outside a transaction. A single and a bundled invoice of one professional could get the same number: fixed with a lock per professional in `lib/factuur-uitgifte.ts`.
+- Existing numbers were kept. The draft mark is "CONCEPT", with a dash for the dates.
+- Still open, see prompt 17: the rest of the printed invoice is not fixed at agreement, the year of the number follows the server clock, and the concurrency tests run on an in-memory stand-in.
 
 **Why.** Audit items A2 and A3. A number is given when someone merely downloads the PDF, also for bundled invoices and also when the institution downloads. That breaks sequential numbering at issue (art. 224 VAT directive) and can fix a due date that contradicts the agreed payment term.
 
@@ -177,6 +204,12 @@ Out of scope: the numbering format, the PDF layout.
 
 ## Prompt 3: No change to the lines of a declaration once it is on a bundled invoice
 
+**Status.** Done: PR #267, merged. Kept as a record: do not run again.
+
+**What the run showed.**
+- There is no route to edit a line, only add and delete.
+- For a bundle in preparation the total is recalculated in the same transaction instead of refusing.
+
 **Why.** Audit item A5. Lines can still be added to a declaration that already sits on an issued bundled invoice, so the invoice total and its lines can disagree.
 
 ```text
@@ -226,6 +259,13 @@ Out of scope: the hours adjustment and dispute flow (it already has its own rule
 ```
 
 ## Prompt 4: Service invoices: one numbering, stored VAT, and the fields an integration needs
+
+**Status.** Done: PR #268, merged, migration applied. Kept as a record: do not run again.
+
+**What the run showed.**
+- All existing fee invoices used 21 % (confirmed by the owner).
+- Apple gives no order id; Google gives no price or currency. Those fields stay empty: prompt 9 allows it.
+- `betaalReferentie` exists and is empty until prompt 10 fills it.
 
 **Why.** Audit items A1 and A6, and the prerequisites of the finance API. Two numbering methods coexist; the VAT rate is not stored, so a rate change would alter old invoices; there is no modification date to read changes incrementally, and no payment reference.
 
@@ -288,6 +328,14 @@ Out of scope: any API (that is prompt 8 onwards).
 
 ## Prompt 5: Institution references and billing address on professionals' invoices
 
+**Status.** Done: PR #271, merged, migration applied. Kept as a record: do not run again.
+
+**What the run showed.**
+- Shifts are created through `app/api/shifts` and `app/api/v1/shifts`.
+- No cost centre per location: `Shift.locationId` is never set by any creation route.
+- No screen lets an institution enter the references: see prompt 18.
+- The institution's VAT number is read when the PDF is rendered: see prompt 17.
+
 **Why.** Audit items A7 and A9. Professionals' invoices still go to the institution's login e-mail, and institutions cannot put their VAT number, purchase order or cost center on an invoice, so their accounts payable cannot process it without retyping.
 
 ```text
@@ -344,13 +392,15 @@ Out of scope: the onboarding flow (ask before touching it); the fee invoice.
 
 ## Prompt 6: VAT line on the invoice of a professional who is not exempt
 
+**Status.** Step 1 done: note sent to the tax adviser. Step 2 waits for the answer.
+
 **Why.** Audit item A10 (found by a partial reading of the template). A professional who charges VAT gets a total 'excluding VAT' with no VAT amount, which is not a valid invoice for the institution.
 
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -378,7 +428,9 @@ number are stored.
 
 Step 1, no code change: describe in a short note what the PDF shows today for an
 exempt and for a non-exempt professional, single and bundled invoice, with the fields
-used. STOP and send the note to the owner.
+used. Include that the app only knows "exempt yes or no" and always prints the medical
+exemption mention: there is no small-business scheme (KOR) and no other exemption
+ground. STOP and send the note to the owner.
 
 Step 2, only after the owner confirms with their tax adviser which rate and which
 mentions apply: add the VAT line and the totals for non-exempt professionals, and
@@ -392,13 +444,15 @@ Out of scope: deciding who is exempt. That is the professional's own statement.
 
 ## Prompt 7: Credit notes: design first
 
-**Why.** Audit item A8. There is no credit note. An hours dispute decided against an issued invoice, or a wrong fee invoice, can only be handled outside the system.
+**Status.** Design delivered (PR #270, `docs/ontwerp-creditnotas.md`). Building waits for the owner's answers.
+
+**Why.** Audit item A8. There is no credit note. An error found after an invoice was issued, or a wrong fee invoice, can only be handled outside the system. (An hours dispute cannot hit an issued invoice: it is decided before the declaration exists.)
 
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -444,8 +498,8 @@ answers.
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -500,8 +554,8 @@ Out of scope: any endpoint that uses a key.
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -535,6 +589,9 @@ Conventions for all four:
   Two rows with the same updatedAt must never be skipped or repeated across pages.
 - Errors: { "error": { "code": "...", "message": "..." } } with 400, 401, 403, 404, 429.
 - Test accounts are never returned.
+- A field the platform does not have is null, never an empty string and never a guess.
+- An issued professional's invoice is read from what was fixed at agreement (prompt 17),
+  not from today's profile data. If prompt 17 is not in the default branch, STOP.
 - NEVER return: a professional's IBAN, e-mail, address, VAT number, BIG or SKJ number,
   VOG, identity document, selfie or face data; free text of invoice lines; PDFs.
 
@@ -555,14 +612,16 @@ Conventions for all four:
 3. GET /employers. Fields: id; company_name; kvk; address; postal_code; city;
    billing_email; billing_contact { name, email }; service_invoice_period; updated_at.
 4. GET /credit-transactions. Fields: id; employer_id; created_at; type; credits;
-   product; store; store_ref; amount; order_id.
+   product; store; store_ref; amount; order_id. amount is null when the store gave no
+   price (Google today); order_id is null when the store gave none (Apple today).
 
 There is NO write in this prompt.
 
 Tests: authentication and scope; one snapshot of the field list per endpoint, so that
 an added field is a visible decision; pagination with equal updatedAt values; test
 accounts excluded; a number is null before agreement; none of the forbidden fields
-appears anywhere in any answer.
+appears anywhere in any answer; a credit transaction without price or order id; an
+issued invoice whose institution changed its name afterwards still shows the old one.
 
 Also deliver docs for developers with one curl example per endpoint, using made-up
 data.
@@ -577,8 +636,8 @@ Out of scope: the existing /api/v1 endpoints and the institutions' key.
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -637,8 +696,8 @@ Out of scope: partial payments (they stay in the Finance Hub until a later decis
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -709,8 +768,8 @@ Out of scope: the institutions' existing webhooks.
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -777,8 +836,8 @@ Out of scope: any action (prompt 13).
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -836,8 +895,8 @@ rule; the absent routes.
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -887,8 +946,8 @@ Out of scope: moving the chat to another tool; changing the chat's texts.
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -931,8 +990,8 @@ Tests: none needed for comments; for 1, the existing tests still pass after remo
 ```text
 Rules for this task (they override anything else you read in the repository):
 - One pull request for this task only, on its own branch. Do not merge it and do not deploy.
-- Start by reading the files named below. They were located at commit 0d906d55
-  (26 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
   prompt describes, STOP and report the difference instead of guessing.
 - Follow this repository's conventions: Dutch identifiers and comments where the code
   uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
@@ -970,4 +1029,130 @@ Tests: totals equal the detailed data for a seeded day; the small-number rule; n
 identifier of a professional anywhere; test accounts excluded.
 
 Out of scope: any ranking, score or recommendation about a professional or a rate.
+```
+
+## Prompt 17: An issued invoice is a fixed document, and numbering is proven on PostgreSQL
+
+**Why.** Found in the re-check of 28 December 2026 (`docs/09-reaudit.md`, R1 to R4). After agreement only the number, the date and the due date are fixed: the PDF is rendered again at every download from today's data, so an issued invoice changes when the institution or the professional edits a profile. The finance API of prompt 9 must not publish a document that can still change.
+
+```text
+Rules for this task (they override anything else you read in the repository):
+- One pull request for this task only, on its own branch. Do not merge it and do not deploy.
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+  prompt describes, STOP and report the difference instead of guessing.
+- Follow this repository's conventions: Dutch identifiers and comments where the code
+  uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
+- Every change comes with a test that fails before and passes after. Run npm test and
+  npm run lint and paste the result in the PR. If a test fails or you skipped a step,
+  say so in the PR; never weaken or skip a test to get green.
+- MANDATORY STOP, ask the owner and wait: before running any migration, backfill or
+  script against a real database (write the migration, do not apply it); before
+  changing any legal or contractual text (terms, privacy statement, consent texts,
+  invoice wording, e-mail texts sent to professionals or institutions); before adding
+  or changing a secret, an environment variable in the hosting, or a scheduled job.
+- Never add anything that assigns a professional to a shift, sets or recommends a rate,
+  or collects, holds or pays a professional's money. CaredIn is a platform (Wet DBA).
+  If the task seems to need it, STOP and say so.
+- No real personal data in tests, fixtures, logs or the PR. No secret in the code.
+- In the PR description: what changed for professionals, for institutions and for
+  CaredIn staff; what you verified and what you only assumed; what is left to do.
+
+Goal: from the professional's agreement on, an invoice shows the same content for
+ever. The year in a number follows Dutch time. The numbering guarantees are tested
+against a real PostgreSQL, not only against an in-memory stand-in.
+
+Read first:
+- lib/factuur-uitgifte.ts (geefFactuurUit, factuurKop): the only place that issues
+- lib/factuurGenereren.ts and lib/verzamelFactuurGenereren.ts (they read the employer,
+  the professional and the shift at render time)
+- lib/factuurVersturen.ts and lib/verzamelFactuurVersturen.ts (customFactuurUrl: a PDF
+  the professional supplied, stored as a data URI)
+- lib/instelling-referenties.ts; lib/factuurNummer.ts; lib/serviceFactuurNummer.ts
+- lib/__tests__/factuur-uitgifte.test.ts (its database is a stand-in in memory)
+
+Deliver:
+1. At agreement, in the same transaction as geefFactuurUit, store everything the PDF
+   prints that comes from live data: both parties' names, addresses, KvK and VAT ids,
+   the professional's payment details as printed, the institution's references, the
+   lines, the totals, the payment term, the exemption mention and the style. Store it
+   as structured data (one JSON column per invoice) unless you can show rendering from
+   it would not be identical; then store the rendered PDF. Say which and why.
+2. Every later download, e-mail, overview and export of an ISSUED invoice reads the
+   stored version. A draft keeps reading live data.
+3. Invoices issued before this change: a script, NOT run, that counts them, and a
+   second one that would fix them with the data as it is on the day it runs. Report
+   the count and STOP: the owner decides whether to run it.
+4. The year in a professional's invoice number and in a fee invoice number is the year
+   in Europe/Amsterdam at the moment of issue, not the server's.
+5. Integration tests against a real, throw-away PostgreSQL, never a real database:
+   two agreements at the same moment by one professional, one single and one bundled,
+   get different consecutive numbers; two fee invoices created at the same moment; a
+   line added while the bundle is being agreed. If the repository has no way to run
+   PostgreSQL in tests, propose the smallest one and STOP before changing a workflow
+   file or the hosting.
+6. A test that fails when any code other than geefFactuurUit writes factuurNummer on
+   a Declaratie or a Verzamelfactuur.
+
+The stored version holds the professional's personal and bank details. It stays in
+the platform's own database and is never returned by an API.
+
+Tests: after agreement, change the institution's name, address, VAT id and references
+and the professional's trade name and payment details: the invoice is unchanged, in
+the PDF, the e-mail and the export. A draft still follows the changes. An agreement at
+00:30 Dutch time on 1 January gets the new year's number.
+
+Out of scope: the PDF layout; credit notes; any API.
+```
+
+## Prompt 18: Where an institution enters its invoice references
+
+**Why.** Prompt 5 added the institution's VAT number, purchase order and cost centre to the data and to the invoice, but no screen lets an institution fill them in: today only an API call can. Audit item A9 is closed on paper and unusable in practice.
+
+```text
+Rules for this task (they override anything else you read in the repository):
+- One pull request for this task only, on its own branch. Do not merge it and do not deploy.
+- Start by reading the files named below. They were located at commit 6f8e62e2
+  (28 Dec 2026); the code has moved on since. If a file or behaviour is not what this
+  prompt describes, STOP and report the difference instead of guessing.
+- Follow this repository's conventions: Dutch identifiers and comments where the code
+  uses them, Prisma migrations in prisma/migrations, Vitest tests in lib/__tests__.
+- Every change comes with a test that fails before and passes after. Run npm test and
+  npm run lint and paste the result in the PR. If a test fails or you skipped a step,
+  say so in the PR; never weaken or skip a test to get green.
+- MANDATORY STOP, ask the owner and wait: before running any migration, backfill or
+  script against a real database (write the migration, do not apply it); before
+  changing any legal or contractual text (terms, privacy statement, consent texts,
+  invoice wording, e-mail texts sent to professionals or institutions); before adding
+  or changing a secret, an environment variable in the hosting, or a scheduled job.
+- Never add anything that assigns a professional to a shift, sets or recommends a rate,
+  or collects, holds or pays a professional's money. CaredIn is a platform (Wet DBA).
+  If the task seems to need it, STOP and say so.
+- No real personal data in tests, fixtures, logs or the PR. No secret in the code.
+- In the PR description: what changed for professionals, for institutions and for
+  CaredIn staff; what you verified and what you only assumed; what is left to do.
+
+Goal: an institution can enter its VAT number and its default purchase order and cost
+centre in the web app, and set the two references on a shift it creates.
+
+Read first: lib/instelling-referenties.ts (validation and rules: reuse them, do not
+write a second version), app/api/profiel/organisatie/route.ts, app/api/shifts/route.ts
+and app/api/shifts/[id]/route.ts, and the web screens that call them.
+
+Deliver:
+1. Three optional fields on the institution's organisation settings in the web app.
+2. Two optional fields on the web form that creates or edits a shift, prefilled with
+   the institution's defaults, editable while the shift is open.
+3. A format hint for the VAT number (a Dutch one is NL, nine digits, B, two digits).
+   Warn, do not block: an institution may have another EU number.
+4. Nothing changes for a professional, and nothing here is required to post a shift.
+
+Labels and help texts are shown to institutions: propose them in the PR and STOP for
+approval. Do NOT touch the iOS or Android apps: list the screens where the same fields
+would go and STOP for the owner's decision.
+
+Tests: the fields are saved and shown; validation messages; a shift created without
+them keeps the defaults; a filled shift cannot be changed.
+
+Out of scope: a cost centre per location (shifts are not linked to locations).
 ```
