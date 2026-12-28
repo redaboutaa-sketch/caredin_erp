@@ -145,3 +145,52 @@
 2. **Propriétaire de l'app** : accepte-t-il de traiter A4 avant l'ouverture de l'API finance ? Sans cela, le Finance Hub lirait des statuts de paiement faux côté professionnels.
 3. **Prime de parrainage** : qui la verse, et par quel moyen ? Si c'est CaredIn, c'est une dépense à suivre dans le Finance Hub, distincte de tout paiement de mission.
 4. **Biométrie** : existe-t-il une analyse d'impact (DPIA) et un registre de traitement à jour ? Non vérifiable dans le code.
+
+---
+
+## Re-vérification après la phase A (28 décembre 2026)
+
+Copie de l'app au commit `6f8e62e2` (28 décembre 2026), qui contient `89cb116d` et deux fusions ultérieures sans rapport avec la facturation (notifications iOS et Android). Lecture du code côté serveur uniquement ; **les tests de l'app n'ont pas été lancés ici** et les applications mobiles n'ont pas été relues.
+
+### État des anomalies
+
+| Anomalie (libellés du §2) | État | Constaté dans le code |
+|---|---|---|
+| **A1** TVA recalculée à l'écran dans le suivi des débiteurs | **Fermée** | `app/admin/(beheer)/debiteuren/page.tsx` lit la TVA stockée par `serviceFactuurBedragen` |
+| **A2** Numéro et échéance attribués au téléchargement | **Fermée** | `lib/factuurGenereren.ts` n'écrit plus en base ; `lib/factuur-uitgifte.ts` attribue numéro et échéance dans la transaction de l'accord |
+| **A3** Date de facture = date de création | **Fermée** | La date imprimée est `akkoordAt` ; avant l'accord, le PDF porte « CONCEPT » sans date |
+| **A4** « Payé » ne redescend pas sur les déclarations | **Fermée** | `lib/verzamelfactuur-betaald.ts`, utilisé par la route simple et la route groupée, dans une transaction |
+| **A5** Lignes modifiables après émission d'une facture groupée | **Fermée** | `app/api/declaraties/[id]/regels/route.ts` : verrou de ligne sur la déclaration et la facture groupée, refus 409 après accord |
+| **A6** Deux numérotations des factures de service | **Fermée** | `lib/serviceFactuurNummer.ts` : maximum + 1, reprise sur collision |
+| **A7** Factures envoyées à l'e-mail de connexion | **Fermée** | `factuurOntvanger` : affacturage, puis e-mail de facturation, puis e-mail de connexion |
+| **A8** Pas d'avoir | **Ouverte** | Conception seule : `docs/ontwerp-creditnotas.md` |
+| **A9** Références de l'institution manquantes | **Fermée côté serveur, inutilisable en pratique** | Champs et PDF en place ; aucun écran de saisie (web ou mobile) |
+| **A10** Pas de ligne de TVA pour un professionnel non exonéré | **Ouverte** | En attente du fiscaliste |
+
+Le rapport du propriétaire échange les libellés A1 et A6 ; les deux sont fermées.
+
+### Points relevés, par ordre d'importance
+
+| # | Constat | Conséquence | Suite proposée |
+|---|---|---|---|
+| R1 | **Une facture émise n'est pas figée.** Le PDF est recalculé à chaque téléchargement depuis les données du jour : numéro de TVA, nom et adresse de l'institution, références de la dienst. Seuls le numéro, la date et l'échéance sont fixés à l'accord | Une facture déjà émise peut changer de contenu. L'API finance publierait une pièce instable | Prompt 17 de `docs/07` version 2.1, à fusionner avant le prompt 9 |
+| R2 | **La concurrence n'est testée que sur une base simulée en mémoire.** Les tests de numérotation et de verrouillage n'exercent ni `pg_advisory_xact_lock`, ni `FOR UPDATE`, ni les clés uniques réelles | Les garanties « pas de doublon de numéro » reposent sur la lecture du code, pas sur un test contre PostgreSQL | Prompt 17, point 5 |
+| R3 | **Pas de contrainte commune** aux numéros des factures simples et groupées : deux tables, deux clés uniques. Le verrou par professionnel couvre les deux routes d'accord | Tout futur chemin d'émission qui oublierait `geefFactuurUit` pourrait créer un doublon | Prompt 17, point 6 : un test échoue si un autre code écrit un numéro |
+| R4 | **L'année du numéro vient de l'horloge du serveur**, la date imprimée du fuseau néerlandais (`lib/factuurNummer.ts:57`, `lib/serviceFactuurNummer.ts:46`) | Si le serveur est en UTC, une facture émise le 1er janvier entre 0 h et 1 h porte l'année précédente dans son numéro | Prompt 17, point 4 |
+| R5 | **`betaalReferentie` n'est pas encore rempli** : la colonne existe, aucun code ne l'écrit | Attendu : c'est le prompt 10 qui y inscrit la référence bancaire reçue du Finance Hub | Aucune ; à contrôler après le prompt 10 |
+| R6 | **Champs vides selon la boutique** : pas de numéro de commande chez Apple, pas de prix ni de devise chez Google | Le contrat finance doit les accepter vides | Prompt 9 ajusté en version 2.1 ; le Finance Hub ne lit pas ces champs aujourd'hui |
+| R7 | La numérotation des factures de service trie des textes : au-delà de 9 999 factures par an, l'ordre casse | Lointain | À noter, sans urgence |
+| R8 | Le numéro de TVA de l'institution n'est contrôlé que sur les caractères, pas sur le format | Une saisie erronée s'imprime telle quelle | Prompt 18 (facultatif) : aide au format, sans blocage |
+
+### Écarts entre les prompts et le code, à reporter dans `docs/07`
+
+- Prompt 1 : aucune route n'annule « payé » sur une facture groupée.
+- Prompt 3 : pas de modification de ligne, seulement ajout et suppression.
+- Prompt 5 : les shifts se créent par `app/api/shifts` et `app/api/v1/shifts` ; `Shift.locationId` n'est jamais renseigné.
+- Prompt 6 : l'app ne connaît que « exonéré oui ou non » ; pas de régime des petites entreprises.
+- Prompt 7 : un litige d'heures ne peut pas viser une facture déjà émise.
+
+### Deux observations sur la conduite de la phase A
+
+- Les pull requests ont été fusionnées par Claude, à la demande du propriétaire, et des comptages ont été lus sur la base de production. Les pilotes disaient qu'aucun accès à la production n'était nécessaire.
+- Les prompts 5 et 7 ont été construits sur des branches non fusionnées, faute de minutes GitHub Actions.

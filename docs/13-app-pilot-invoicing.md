@@ -5,7 +5,7 @@
 | **For** | The owner of the CaredIn app, who runs it with Claude Code in the app's own repository |
 | **Version** | 1.0, 27 December 2026 |
 | **Goes with** | [`docs/07-caredin-api-prompts.md`](07-caredin-api-prompts.md), version 2.0. This page adds no change to the app: it only drives the prompts of that document |
-| **Status** | Written, never run. The consultant has no access to the app's repository |
+| **Status** | **Run on 28 December 2026.** Prompts 1 to 5 are merged, prompt 6 waits for the tax adviser, prompt 7 delivered its design. Kept as a record: do not run it again. Result and re-check: `docs/09-reaudit.md` |
 
 A short "pilot" prompt for the first phase of work in the app: **the invoicing fixes**, prompts 1 to 7 of `docs/07`. They close the ten audit items A1 to A10 that the re-audit of 26 December 2026 found still open (`docs/09-reaudit.md`).
 

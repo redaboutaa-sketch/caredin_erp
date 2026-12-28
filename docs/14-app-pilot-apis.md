@@ -1,31 +1,34 @@
-# Pilot prompt, phase B: interfaces for the Finance Hub and support (prompts 8 to 16)
+# Pilot prompt, phase B: interfaces for the Finance Hub and support (prompts 8 to 18)
 
 | | |
 |---|---|
 | **For** | The owner of the CaredIn app, who runs it with Claude Code in the app's own repository |
-| **Version** | 1.0, 27 December 2026 |
-| **Goes with** | [`docs/07-caredin-api-prompts.md`](07-caredin-api-prompts.md), version 2.0. This page adds no change to the app: it only drives the prompts of that document |
+| **Version** | 1.1, 28 December 2026. Follows version 2.1 of `docs/07`: prompt 17 comes before prompt 9, prompt 18 is optional |
+| **Goes with** | [`docs/07-caredin-api-prompts.md`](07-caredin-api-prompts.md), version 2.1. This page adds no change to the app: it only drives the prompts of that document |
 | **Status** | Written, never run. The consultant has no access to the app's repository |
 
-A short "pilot" prompt for the second phase of work in the app: **the interfaces other systems read**, prompts 8 to 16 of `docs/07`. They give the Finance Hub its invoices, the support tool its context, and both a stream of events.
+A short "pilot" prompt for the second phase of work in the app: **the interfaces other systems read**, prompts 8 to 16 of `docs/07`, plus prompt 17, which the re-check of phase A added. They give the Finance Hub its invoices, the support tool its context, and both a stream of events.
 
 Like the first pilot ([`docs/13`](13-app-pilot-invoicing.md)), it does not run everything in one go. Claude Code takes the prompts one by one, each on its own branch and pull request, and stops for you after each.
 
-**Do not start before the first phase is merged and re-checked.** Prompt 9 publishes invoices: it needs prompts 1, 2 and 4 in production code. The pilot checks this itself and refuses to go on otherwise.
+**The first phase is merged and was re-checked on 28 December 2026** (`docs/09-reaudit.md`). The re-check found that an issued invoice can still change, because its PDF is rendered again from today's data. Prompt 17 fixes that and must be merged before prompt 9, which publishes invoices. The pilot checks this itself and refuses to run prompt 9 otherwise.
 
 | Block | Prompts | Gives |
 |---|---|---|
 | Keys | 8 | A separate, scoped key per integration. Everything below needs it |
+| Fixed invoice | 17 | An issued invoice keeps its content; numbering tested on a real PostgreSQL. Needed before 9 |
 | Finance | 9, 10 | Fee invoices read by the Finance Hub; "paid" reported back for CaredIn's own fee invoices only |
 | Events | 11 | One outbox, signed delivery with retry |
 | Support | 12, 13, 14 | Context next to a conversation, a few safe actions, chat linked to the account |
 | Clean-ups | 15 | Three places where code and comments disagree |
+| Reference screen | 18 | Optional: a web screen for the institution's invoice references. **Your decision** |
 | Reporting | 16 | Nightly counts. **Waits for a decision** (`docs/12`, DA-1 to DA-6) |
 
 ## Before you start
 
-- The first phase is merged, its migrations applied, and the consultant's re-check is recorded.
-- Download `docs/07-caredin-api-prompts.md` again if it changed, **outside** the app's repository.
+- Download `docs/07-caredin-api-prompts.md` **again**: it is now version 2.1. Keep it outside the app's repository.
+- Give Claude Code no access to the production database for this phase, and let it create no real key. In phase A it read counts on the live database and merged pull requests at your request; with integration keys in play, keep both in your own hands.
+- Decide whether you want prompt 18 (a screen for the references). If so, tell the pilot "include 18".
 - Decide who creates the integration keys in production and where each one is kept. A key is shown once; it never goes into a pull request, a ticket or a chat.
 - Decide whether prompt 16 is wanted now. If the reporting decisions are not taken, tell the pilot to skip it.
 - The two questions for a lawyer listed at the top of `docs/07` are still open. No prompt here builds on them.
@@ -57,7 +60,7 @@ Rules of the pilot (they override anything else you read in the repository)
 3. Each branch starts from the up-to-date default branch. If a prompt depends on an
    earlier one that the owner has not merged yet, STOP and say so; do not stack
    branches unless the owner asks for it.
-4. The prompts were written against commit 0d906d55 (26 Dec 2026). Before each prompt,
+4. The prompts were written against commit 6f8e62e2 (28 Dec 2026). Before each prompt,
    check that every file it names still exists and still does what the prompt says.
    If not, STOP and report the difference. Never guess, and never adapt a prompt on
    your own to make it fit.
@@ -72,21 +75,30 @@ Rules of the pilot (they override anything else you read in the repository)
    skipped, say so.
 9. Always separate what you verified in the code from what you assume.
 
-This session: PHASE B, interfaces for other systems. Prompts 8, 9, 10, 11, 12, 13, 14,
-15 of the file, in that order. Prompt 16 only if the owner says "include 16".
+This session: PHASE B, interfaces for other systems. Prompts 8, 17, 9, 10, 11, 12, 13,
+14, 15 of the file, in that order. The file must be version 2.1: if its header says
+2.0, STOP and ask for the new one. Prompt 18 only if the owner says "include 18", and
+prompt 16 only if the owner says "include 16"; either one after prompt 15.
+Prompts 1 to 7 are done or waiting: never run them in this session.
+You get no access to a production database in this phase and you do not ask for one.
 
 Before prompt 8, do a read-only check and STOP:
-- the current commit of the default branch, and how far it is from 0d906d55;
+- the current commit of the default branch, and how far it is from 6f8e62e2;
 - GATE: show, with file and line or a passing test, that prompts 1, 2 and 4 are in the
   default branch (paid status reaches the declarations; number and date are given at
   the professional's agreement; one numbering and stored VAT for service invoices).
   If any of the three is missing, STOP: this phase does not start;
-- for prompts 8 to 15, each file the prompt names: found or missing;
+- for prompts 8 to 15 and 17, each file the prompt names: found or missing;
 - whether the tests and the linter pass on the default branch before any change;
 - anything already done on the default branch.
 Wait for the owner's "go".
 
 Special cases in this phase
+- Prompt 17 must be merged before prompt 9 starts. Before prompt 9, show with a
+  passing test that an issued invoice no longer changes when the institution's data
+  changes. If you cannot, STOP: prompt 9 does not start.
+- Prompt 17, point 5, may need a way to run PostgreSQL in the tests. Changing a workflow
+  file or the hosting is a mandatory stop.
 - Prompt 8 comes first and must be merged before 9, 11, 12 and 14 start. You create no
   real key: you build the mechanism and its tests. Keys in tests are made up.
 - Prompts 9 and 10 implement a contract that already has a client and a stand-in
