@@ -25,6 +25,13 @@ export async function useButton(user: User, questionId: number, button: string):
   if (def.needs === "shift" && !question.shiftId) throw new Error("This question is not linked to a shift.");
   if (def.needs !== "shift" && !account) throw new Error("This sender is not linked to an account yet.");
   if (def.needs === "freelancer" && account?.type !== "freelancer") throw new Error("This button is for freelancers.");
+  if (def.id === "open_case") {
+    // As in the platform: hours are disputed before the invoice exists. Once the freelancer has issued it,
+    // only a credit note could correct it, and the platform has none yet.
+    const shift = await p.shift(question.shiftId!);
+    const issued = shift?.freelancerId ? (await p.professionalInvoices(shift.freelancerId)).some((i) => i.shiftId === shift.id) : false;
+    if (issued) throw new Error("The freelancer's invoice for this shift is already issued, so a case can no longer be opened. A correction after issue needs a credit note, which the platform does not have yet.");
+  }
   return tx(async () => {
     const result = await p.act(def.id, { accountId: question.accountId ?? undefined, shiftId: question.shiftId ?? undefined, reference: `question ${questionId}` });
     await systemLine(questionId, `Button "${def.label}": ${result}.`);

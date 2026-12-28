@@ -24,7 +24,7 @@ Open http://localhost:3200. The role is chosen at the bottom of the side bar.
 npm test
 ```
 
-34 tests: the rules on their own (`tests/domain.test.ts`) and through the services with a
+35 tests: the rules on their own (`tests/domain.test.ts`) and through the services with a
 database (`tests/services.test.ts`).
 
 ## What to try
@@ -87,6 +87,7 @@ data (`lib/platform/fake.ts`). Replacing that file by calls to the platform's su
 | "€3 per shift" in canned replies | No amount | F7, still to be confirmed |
 | Independence indicator on the customer card | Not shown | Waiting for the lawyer |
 | Support decides disputes | Support opens a case; the platform's admin decides | Decision must stay on file in the platform |
+| A case can be opened at any time | Refused once the freelancer's invoice for the shift is issued | In the app, hours are disputed before the invoice exists; after issue only a credit note could correct it, and there is none yet (re-check of 28 December 2026) |
 
 ## Before any real use
 
