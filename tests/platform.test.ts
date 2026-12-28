@@ -60,6 +60,38 @@ describe("configuration", () => {
   });
 });
 
+describe("agreed format", () => {
+  // The platform returns null for what it does not have (docs/07, prompt 9), and may add fields later.
+  it("accepts an invoice whose optional fields are empty, and ignores fields it does not know", async () => {
+    const { ServiceInvoice, ProfessionalInvoice, Employer } = await import("@/lib/integrations/caredin/client");
+    const service = ServiceInvoice.parse({
+      id: "sf_x", number: "CS2026-0001", type: "PER_DECLARATIE", period: null, issue_date: "2026-12-01T09:00:00.000Z", due_date: "2026-12-31T09:00:00.000Z",
+      hours: null, amount_excl_vat: "3.00", vat_rate: 21, vat_amount: "0.63", amount_incl_vat: "3.63", employer_id: "emp_x", sent_at: null, sent_to: null,
+      paid_at: null, paid_registered_by: null, dunning: { reminder_at: null, notice_at: null, final_notice_at: null, collection_needed: false },
+      declaration_ids: [], payment_reference: null, updated_at: "2026-12-01T09:00:00.000Z",
+    });
+    expect(service).toMatchObject({ number: "CS2026-0001", hours: null, paid_at: null });
+    expect(service).not.toHaveProperty("payment_reference");
+    // Before the professional agreed: no number and no date yet.
+    const draft = ProfessionalInvoice.parse({
+      id: "dec_x", kind: "DECLARATIE", number: null, issued: false, status: "GOEDGEKEURD", amount: "304.50", submitted_at: null, approved_at: null, auto_approved: false,
+      issued_at: null, due_date: null, sent_at: null, paid_at: null, paid_confirmed_by: null, receipt_confirmed_at: null, receipt_problem_at: null,
+      collection_needed: false, factored_to: null, professional: { id: "p_x", display_name: "Made-up Name", trade_name: null, kvk: null }, employer_id: "emp_x",
+      bundle_id: null, updated_at: "2026-12-01T09:00:00.000Z",
+    });
+    expect(draft).toMatchObject({ number: null, due_date: null, bundle_id: null });
+    expect(Employer.parse({ id: "emp_x", company_name: "Made-up Care", kvk: null, billing_email: null, address: null })).toMatchObject({ kvk: null, billing_email: null });
+  });
+  it("still refuses an amount that is missing or not a two-decimal text", async () => {
+    const { ServiceInvoice } = await import("@/lib/integrations/caredin/client");
+    const base = { id: "sf_y", number: "CS2026-0002", issue_date: "2026-12-01T09:00:00.000Z", due_date: "2026-12-31T09:00:00.000Z", vat_amount: "0.63", amount_incl_vat: "3.63",
+      employer_id: "emp_x", updated_at: "2026-12-01T09:00:00.000Z" };
+    expect(ServiceInvoice.safeParse({ ...base, amount_excl_vat: null }).success).toBe(false);
+    expect(ServiceInvoice.safeParse({ ...base, amount_excl_vat: 3 }).success).toBe(false);
+    expect(ServiceInvoice.safeParse({ ...base, amount_excl_vat: "3.0" }).success).toBe(false);
+  });
+});
+
 describe("collecting invoices", () => {
   it("reads every page, books each invoice once and keeps the platform's id", async () => {
     const before = await n("SELECT COUNT(*) AS n FROM ar_invoices");

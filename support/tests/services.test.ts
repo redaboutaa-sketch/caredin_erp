@@ -162,6 +162,16 @@ describe("buttons towards the platform", () => {
     await expect(useButton(it_, 1039, "login_link")).rejects.toBeInstanceOf(Forbidden);
     await expect(useButton(agent, 1039, "block_account")).rejects.toThrow("does not exist");
   });
+  it("opens a case before the invoice is issued, and refuses once it is", async () => {
+    // 1047: no check-in on S-2300, no invoice yet.
+    await useButton(agent, 1047, "open_case");
+    expect((await getQuestion(agent, 1047)).messages.at(-1)?.body).toContain("Open a case");
+    // S-2288: the freelancer has issued and sent the invoice.
+    const { id } = await receive({ channel: "email", accountId: "i3", subject: "Hours on an invoice we already received", text: "We think one hour too many was invoiced.", shiftId: "S-2288" });
+    const before = (await getQuestion(agent, id)).messages.length;
+    await expect(useButton(agent, id, "open_case")).rejects.toThrow("already issued");
+    expect((await getQuestion(agent, id)).messages.length).toBe(before);
+  });
   it("blocks an account only on a request by support and a decision by IT", async () => {
     await expect(requestBlock(agent, 1042, "Suspicious")).rejects.toBeInstanceOf(Forbidden);
     await requestBlock(lead, 1042, "Sign-up with someone else's KvK number");
